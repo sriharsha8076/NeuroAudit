@@ -36,3 +36,10 @@ Inspect computed billing record (`25 * 0.30 = 7.50 USD`):
 ```powershell
 Invoke-RestMethod -Uri http://localhost:8082/api/billing/records/SESS-25
 ```
+
+## Bug Branch (`bug/unit-mismatch`)
+
+Branch `bug/unit-mismatch` contains the silent `Wh`/`kWh` semantic mismatch target for **NeuroAudit**:
+- `charging-service` emits `energy = 25000` with `unit = "Wh"` for a `25` kWh session.
+- `billing-service` treats `energy` as `kWh`, throwing no exception and billing `7500.00 USD` (`1000x` overcharge).
+- Verified via `UnitMismatchBugProofTest` (`@EmbeddedKafka`) and live Docker Compose on `bug/unit-mismatch`.

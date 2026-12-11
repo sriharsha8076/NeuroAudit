@@ -19,11 +19,12 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done (with date and commit hash).
   `(stationId, sessionId, energy, unit, timestamp)`, billing computes `cost = kWh x tariff`.
   `docker-compose` runs Kafka + both services. CORRECT version.
   - **CHECK:** send an event with 25 kWh, billing logs the correct amount; unit tests pass.
-  - **STATUS:** Done on `2026-12-11` | Implementation commit: `be4ae99`, verified/completed commit: see `git log -1` for `[S02]`.
+  - **STATUS:** Done on `2026-12-11` | Implementation commit: `be4ae99`, verified/completed commit: `ab67bfb`
 
-- [ ] **S03** Inject bug on branch/flag `bug/unit-mismatch`: `charging-service` emits Wh
+- [x] **S03** Inject bug on branch/flag `bug/unit-mismatch`: `charging-service` emits Wh
   (e.g. `25000`, unit `"Wh"`); `billing-service` still treats the number as kWh.
   - **CHECK:** end to end shows a wrong bill with no exception; keep a test proving it.
+  - **STATUS:** Done on `2026-12-11` | Bug branch commit: `abd2a9c` (`origin/bug/unit-mismatch`); tracking commit on `main`: see `git log -1` for `[S03]`.
 
 - [ ] **S04** `ai-engine` skeleton (FastAPI, `/health`, config via env) + repository ingestion
   (ZIP and GitHub URL clone to a temp workspace, file filtering, secret and
