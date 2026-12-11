@@ -23,3 +23,9 @@
 - **Step:** S01
 - **Decision:** Add `.gitkeep` in empty scaffold directories and `__init__.py` in `ai-engine` Python module directories.
 - **Reason:** Git does not track empty directories; keeping minimal marker files guarantees the full scaffolded directory tree is preserved on every fresh clone while keeping all packages clean for subsequent steps.
+
+## D5 — ChargeSphere Spring Boot 3.3.4, Maven Wrapper, and decoupled Kafka JSON DTOs
+- **Date:** 2026-12-11
+- **Step:** S02
+- **Decision:** Build `demo/chargesphere` on Spring Boot `3.3.4` (Java 17) with an embedded Maven Wrapper (`mvnw` / `mvnw.cmd`), and give `charging-service` and `billing-service` independent `EnergyConsumedEvent` classes with `spring.json.add.type.headers=false` / `spring.json.use.type.headers=false`.
+- **Reason:** `mvn` is not required on the host PATH when a Maven Wrapper is checked in, and independent producer/consumer DTOs without Java class-name headers accurately reflect microservice service boundaries where silent semantic mismatches (e.g., `Wh` vs `kWh` in `S03`) occur without serialization exceptions.

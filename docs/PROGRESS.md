@@ -12,13 +12,14 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done (with date and commit hash).
   `.gitignore`, `.env.example`, `AGENTS.md`, `GEMINI.md`, `PROGRESS/HANDOFF/DECISIONS`.
   Record D1: "Build GitHub/ZIP repository analyzer first; live Kafka monitoring is a later advanced feature." `git init` + first commit.
   - **CHECK:** tree exists, tracking files written, committed.
-  - **STATUS:** Done on `2026-12-11` | Commit: `initial S01 commit` (see `git log -1`).
+  - **STATUS:** Done on `2026-12-11` | Commit: `7c69a27`
 
-- [ ] **S02** Demo app (`demo/chargesphere`): `charging-service` and `billing-service` (Spring
+- [~] **S02** Demo app (`demo/chargesphere`): `charging-service` and `billing-service` (Spring
   Boot, Java 17), Kafka topic `energy.consumed`, JSON event schema
   `(stationId, sessionId, energy, unit, timestamp)`, billing computes `cost = kWh x tariff`.
   `docker-compose` runs Kafka + both services. CORRECT version.
   - **CHECK:** send an event with 25 kWh, billing logs the correct amount; unit tests pass.
+  - **STATUS:** In progress (`2026-12-11`) — services, Compose, and Maven/EmbeddedKafka tests pass; awaiting live Docker Desktop daemon to run `docker compose up` E2E check.
 
 - [ ] **S03** Inject bug on branch/flag `bug/unit-mismatch`: `charging-service` emits Wh
   (e.g. `25000`, unit `"Wh"`); `billing-service` still treats the number as kWh.
