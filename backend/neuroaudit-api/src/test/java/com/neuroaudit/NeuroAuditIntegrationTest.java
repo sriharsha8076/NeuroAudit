@@ -20,6 +20,7 @@ import com.neuroaudit.ingestion.IngestionAndProjectDtos.ProjectServicesResponse;
 import com.neuroaudit.ingestion.IngestionAndProjectDtos.UpdateProjectRequest;
 import com.neuroaudit.project.ProjectEntity;
 import com.neuroaudit.reports.ReportDtos.AnalysisReportResponse;
+import com.neuroaudit.reports.ReportDtos.RagTraceResponse;
 import com.neuroaudit.tests.TestDtos.GeneratedTestResponse;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -431,7 +432,7 @@ class NeuroAuditIntegrationTest {
                 FindingDetailDto.class);
         assertThat(afterVerify.getBody().status()).isEqualTo(FindingEntity.Status.VERIFIED);
 
-        // 9. Report endpoint reflects updated VERIFIED counts.
+        // 9. Report endpoint reflects updated VERIFIED counts and Dashboard v2 health metrics.
         ResponseEntity<AnalysisReportResponse> reportResp = rest.exchange(
                 "/api/projects/" + projectId + "/report",
                 HttpMethod.GET,
@@ -443,6 +444,23 @@ class NeuroAuditIntegrationTest {
         assertThat(reportResp.getBody().summary().totalFindings()).isEqualTo(1);
         assertThat(reportResp.getBody().summary().verifiedFindings()).isEqualTo(1);
         assertThat(reportResp.getBody().summary().candidateFindings()).isEqualTo(0);
+        assertThat(reportResp.getBody().healthScore()).isLessThan(100);
+        assertThat(reportResp.getBody().riskLevel()).isEqualTo("CRITICAL");
+        assertThat(reportResp.getBody().verificationRate()).isEqualTo(1.0);
+        assertThat(reportResp.getBody().serviceBreakdown()).hasSize(2);
+        assertThat(reportResp.getBody().ragTraces()).hasSize(1);
+        assertThat(reportResp.getBody().ragTraces().get(0).validatedCitationsCount()).isEqualTo(5);
+        assertThat(reportResp.getBody().recommendations()).isNotEmpty();
+
+        ResponseEntity<RagTraceResponse> traceResp = rest.exchange(
+                "/api/projects/" + projectId + "/rag-trace",
+                HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders(aliceToken)),
+                RagTraceResponse.class);
+        assertThat(traceResp.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(traceResp.getBody().totalTraces()).isEqualTo(1);
+        assertThat(traceResp.getBody().totalValidatedCitations()).isEqualTo(5);
+        assertThat(traceResp.getBody().traces().get(0).rewrittenQueries()).isNotEmpty();
 
         // 10. Strict per-user authorization: Bob cannot list or touch ANY of Alice's resources.
         ResponseEntity<List<ProjectResponse>> bobList = rest.exchange(
@@ -465,6 +483,7 @@ class NeuroAuditIntegrationTest {
         assertForbidden(HttpMethod.GET, "/api/projects/" + projectId + "/services", bobToken, null);
         assertForbidden(HttpMethod.GET, "/api/projects/" + projectId + "/findings", bobToken, null);
         assertForbidden(HttpMethod.GET, "/api/projects/" + projectId + "/report", bobToken, null);
+        assertForbidden(HttpMethod.GET, "/api/projects/" + projectId + "/rag-trace", bobToken, null);
         assertForbidden(
                 HttpMethod.GET,
                 "/api/projects/" + projectId

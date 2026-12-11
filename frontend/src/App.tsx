@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
-import { FolderGit2, LogOut, Plus, ShieldCheck } from 'lucide-react';
+import { Activity, FileBarChart2, FolderGit2, ListChecks, LogOut, Network, Plus, ShieldCheck } from 'lucide-react';
 import { api, ApiClientError, setUnauthorizedHandler } from './api/client';
 import { AuthScreen } from './components/AuthScreen';
 import { DiagnosisPanel } from './components/DiagnosisPanel';
 import { EvidenceViewer, type EvidenceFocusTarget } from './components/EvidenceViewer';
 import { FindingsList } from './components/FindingsList';
+import { ProjectHealthReportPage } from './components/ProjectHealthReportPage';
 import { ProjectOverviewBar } from './components/ProjectOverviewBar';
 import { ProjectUploadModal } from './components/ProjectUploadModal';
+import { RagRetrievalTracePanel } from './components/RagRetrievalTracePanel';
+import { RiskOverviewPanel } from './components/RiskOverviewPanel';
+import { ServiceDependencyGraph } from './components/ServiceDependencyGraph';
 import { ProjectStatusBadge } from './components/StatusBadges';
 import { TestSandboxPanel } from './components/TestSandboxPanel';
 import type {
@@ -19,8 +23,11 @@ import type {
   GeneratedTestResponse,
   ProjectResponse,
   ProjectServicesResponse,
+  RagTraceResponse,
   UserSummary,
 } from './types/api';
+
+type WorkspaceTab = 'findings' | 'architecture' | 'report';
 
 export function App() {
   const [user, setUser] = useState<UserSummary | null>(() => {
@@ -42,6 +49,8 @@ export function App() {
   const [servicesData, setServicesData] = useState<ProjectServicesResponse | null>(null);
   const [findings, setFindings] = useState<FindingSummaryDto[]>([]);
   const [report, setReport] = useState<AnalysisReportResponse | null>(null);
+  const [ragTrace, setRagTrace] = useState<RagTraceResponse | null>(null);
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>('findings');
 
   const [selectedFindingId, setSelectedFindingId] = useState<string | null>(null);
   const [findingDetail, setFindingDetail] = useState<FindingDetailDto | null>(null);
@@ -122,14 +131,15 @@ export function App() {
       });
 
       if (statusRes.jobStatus === 'COMPLETED') {
-        try {
-          const rep = await api.getProjectReport(projectId);
-          setReport(rep);
-        } catch {
-          setReport(null);
-        }
+        const [repRes, traceRes] = await Promise.allSettled([
+          api.getProjectReport(projectId),
+          api.getProjectRagTrace(projectId),
+        ]);
+        setReport(repRes.status === 'fulfilled' ? repRes.value : null);
+        setRagTrace(traceRes.status === 'fulfilled' ? traceRes.value : null);
       } else {
         setReport(null);
+        setRagTrace(null);
       }
     } catch (err) {
       setGlobalError(err instanceof ApiClientError ? err.message : 'Failed to load project state');
@@ -142,6 +152,7 @@ export function App() {
       setServicesData(null);
       setFindings([]);
       setReport(null);
+      setRagTrace(null);
       setSelectedFindingId(null);
       return;
     }
@@ -398,51 +409,121 @@ export function App() {
                 onDeleteProject={handleDeleteSelectedProject}
               />
 
-              <div className="grid gap-5 xl:grid-cols-12">
-                <div className="xl:col-span-4">
-                  <FindingsList
-                    findings={findings}
-                    selectedFindingId={selectedFindingId}
-                    statusFilter={statusFilter}
-                    severityFilter={severityFilter}
-                    onStatusFilterChange={setStatusFilter}
-                    onSeverityFilterChange={setSeverityFilter}
-                    onSelectFinding={setSelectedFindingId}
-                  />
-                </div>
-
-                <div className="space-y-5 xl:col-span-8">
-                  {!findingDetail ? (
-                    <div className="rounded-2xl border border-slate-800 bg-slate-900/60 px-6 py-16 text-center text-xs text-slate-400">
-                      Select a finding to inspect file/line evidence, AI diagnosis, and sandboxed
-                      verification tests.
-                    </div>
-                  ) : (
-                    <>
-                      <EvidenceViewer
-                        projectId={selectedProject.id}
-                        evidence={findingDetail.evidence}
-                        target={evidenceTarget}
-                        onSelectTarget={setEvidenceTarget}
-                      />
-
-                      <DiagnosisPanel
-                        diagnosis={findingDetail.diagnosis}
-                        onJumpToCitation={(target) => setEvidenceTarget(target)}
-                      />
-
-                      <TestSandboxPanel
-                        tests={findingTests}
-                        generating={generatingTest}
-                        executingTestId={executingTestId}
-                        error={testError}
-                        onGenerateTest={handleGenerateTest}
-                        onExecuteTest={handleExecuteTest}
-                      />
-                    </>
+              <nav
+                aria-label="Dashboard Workspace Views"
+                className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-800 bg-slate-900/90 p-2"
+              >
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('findings')}
+                  className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                    activeTab === 'findings'
+                      ? 'bg-cyan-500 text-slate-950'
+                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                  }`}
+                >
+                  <ListChecks className="h-3.5 w-3.5" />
+                  Findings &amp; Evidence ({findings.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('architecture')}
+                  className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                    activeTab === 'architecture'
+                      ? 'bg-cyan-500 text-slate-950'
+                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                  }`}
+                >
+                  <Network className="h-3.5 w-3.5" />
+                  Architecture &amp; RAG Trace
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('report')}
+                  className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                    activeTab === 'report'
+                      ? 'bg-cyan-500 text-slate-950'
+                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                  }`}
+                >
+                  <FileBarChart2 className="h-3.5 w-3.5" />
+                  Health Report
+                  {report && (
+                    <span className="ml-1 inline-flex items-center gap-1 rounded bg-slate-950/30 px-1.5 py-0.5 font-mono text-[10px]">
+                      <Activity className="h-2.5 w-2.5" />
+                      {report.healthScore}
+                    </span>
                   )}
+                </button>
+              </nav>
+
+              {activeTab === 'findings' && (
+                <div className="grid gap-5 xl:grid-cols-12">
+                  <div className="xl:col-span-4">
+                    <FindingsList
+                      findings={findings}
+                      selectedFindingId={selectedFindingId}
+                      statusFilter={statusFilter}
+                      severityFilter={severityFilter}
+                      onStatusFilterChange={setStatusFilter}
+                      onSeverityFilterChange={setSeverityFilter}
+                      onSelectFinding={setSelectedFindingId}
+                    />
+                  </div>
+
+                  <div className="space-y-5 xl:col-span-8">
+                    {!findingDetail ? (
+                      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 px-6 py-16 text-center text-xs text-slate-400">
+                        Select a finding to inspect file/line evidence, AI diagnosis, and sandboxed
+                        verification tests.
+                      </div>
+                    ) : (
+                      <>
+                        <EvidenceViewer
+                          projectId={selectedProject.id}
+                          evidence={findingDetail.evidence}
+                          target={evidenceTarget}
+                          onSelectTarget={setEvidenceTarget}
+                        />
+
+                        <DiagnosisPanel
+                          diagnosis={findingDetail.diagnosis}
+                          onJumpToCitation={(target) => setEvidenceTarget(target)}
+                        />
+
+                        <TestSandboxPanel
+                          tests={findingTests}
+                          generating={generatingTest}
+                          executingTestId={executingTestId}
+                          error={testError}
+                          onGenerateTest={handleGenerateTest}
+                          onExecuteTest={handleExecuteTest}
+                        />
+                      </>
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
+
+              {activeTab === 'architecture' && (
+                <div className="space-y-5">
+                  <ServiceDependencyGraph
+                    services={servicesData?.services ?? []}
+                    dependencies={servicesData?.dependencies ?? []}
+                    findings={findings}
+                  />
+                  <RiskOverviewPanel
+                    findings={findings}
+                    findingsBySeverity={report?.summary.findingsBySeverity}
+                    findingsByCategory={report?.summary.findingsByCategory}
+                  />
+                  <RagRetrievalTracePanel traceData={ragTrace} />
+                </div>
+              )}
+
+              {activeTab === 'report' && (
+                <ProjectHealthReportPage report={report} findings={findings} />
+              )}
             </>
           )}
         </main>

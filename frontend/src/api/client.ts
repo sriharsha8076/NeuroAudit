@@ -8,6 +8,7 @@ import type {
   ProjectFileContentResponse,
   ProjectResponse,
   ProjectServicesResponse,
+  RagTraceResponse,
   SourceType,
   UserSummary,
 } from '../types/api';
@@ -154,6 +155,10 @@ export const api = {
 
   getProjectReport(projectId: string): Promise<AnalysisReportResponse> {
     return request(`/projects/${projectId}/report`);
+  },
+
+  getProjectRagTrace(projectId: string): Promise<RagTraceResponse> {
+    return request(`/projects/${projectId}/rag-trace`);
   },
 
   getProjectFileContent(projectId: string, filePath: string): Promise<ProjectFileContentResponse> {

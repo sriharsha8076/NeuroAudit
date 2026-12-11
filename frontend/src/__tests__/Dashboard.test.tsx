@@ -222,7 +222,83 @@ describe('NeuroAudit Dashboard', () => {
             services: ['charging-service', 'billing-service'],
             warnings: [],
           },
+          healthScore: testExecuted ? 60 : 70,
+          riskLevel: 'CRITICAL',
+          verificationRate: testExecuted ? 1.0 : 0.0,
+          serviceBreakdown: [
+            {
+              name: 'charging-service',
+              port: 8081,
+              inboundDependencies: 0,
+              outboundDependencies: 1,
+              totalFindings: 1,
+              criticalFindings: 1,
+              verifiedFindings: testExecuted ? 1 : 0,
+              riskLevel: 'CRITICAL',
+            },
+            {
+              name: 'billing-service',
+              port: 8082,
+              inboundDependencies: 1,
+              outboundDependencies: 0,
+              totalFindings: 1,
+              criticalFindings: 1,
+              verifiedFindings: testExecuted ? 1 : 0,
+              riskLevel: 'CRITICAL',
+            },
+          ],
+          ragTraces: [
+            {
+              findingId,
+              externalFindingId: 'f1',
+              title: 'Semantic unit mismatch on EnergyConsumedEvent.energy (Wh vs kWh)',
+              category: 'UNIT_MISMATCH',
+              severity: 'CRITICAL',
+              status: testExecuted ? 'VERIFIED' : 'CANDIDATE',
+              hasDiagnosis: true,
+              rewrittenQueries: ['charging-service Wh unit', 'billing-service kWh calculation'],
+              retrievedChunkIds: ['chunk-prod-1', 'chunk-cons-2'],
+              validatedCitationsCount: 5,
+              rejectedClaims: [],
+              injectionAttemptsDetected: 0,
+              confidence: 0.96,
+              targetFiles: ['BillingService.java'],
+            },
+          ],
+          recommendations: [
+            '[VERIFIED / CRITICAL] Normalize Wh to kWh in BillingService (review BillingService.java) — requires human approval.',
+          ],
           createdAt: '2026-12-11T12:00:03Z',
+        });
+      }
+
+      if (url.endsWith(`/projects/${projectId}/rag-trace`)) {
+        return jsonResponse({
+          projectId,
+          projectName: 'ChargeSphere Bug',
+          jobStatus: 'COMPLETED',
+          currentStage: 'COMPLETED',
+          totalTraces: 1,
+          totalValidatedCitations: 5,
+          totalInjectionsBlocked: 0,
+          traces: [
+            {
+              findingId,
+              externalFindingId: 'f1',
+              title: 'Semantic unit mismatch on EnergyConsumedEvent.energy (Wh vs kWh)',
+              category: 'UNIT_MISMATCH',
+              severity: 'CRITICAL',
+              status: testExecuted ? 'VERIFIED' : 'CANDIDATE',
+              hasDiagnosis: true,
+              rewrittenQueries: ['charging-service Wh unit', 'billing-service kWh calculation'],
+              retrievedChunkIds: ['chunk-prod-1', 'chunk-cons-2'],
+              validatedCitationsCount: 5,
+              rejectedClaims: [],
+              injectionAttemptsDetected: 0,
+              confidence: 0.96,
+              targetFiles: ['BillingService.java'],
+            },
+          ],
         });
       }
 
@@ -503,5 +579,23 @@ describe('NeuroAudit Dashboard', () => {
     });
     expect(screen.getByText('--network=none')).toBeInTheDocument();
     expect(screen.getByText(/actual_bill=7500\.0 expected_bill=7\.5/)).toBeInTheDocument();
+
+    // 5. Dashboard v2: Architecture & RAG Trace tab
+    fireEvent.click(screen.getByRole('button', { name: /Architecture & RAG Trace/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('img', { name: 'Service Dependency Graph' })).toBeInTheDocument();
+    });
+    expect(screen.getByText('Severity Distribution')).toBeInTheDocument();
+    expect(screen.getByText('RAG Retrieval & Grounding Trace')).toBeInTheDocument();
+    expect(screen.getByText('charging-service Wh unit')).toBeInTheDocument();
+    expect(screen.getByText('billing-service kWh calculation')).toBeInTheDocument();
+
+    // 6. Dashboard v2: Project Health Report tab
+    fireEvent.click(screen.getByRole('button', { name: /Health Report/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Project Health Report — ChargeSphere Bug/)).toBeInTheDocument();
+    });
+    expect(screen.getByText('Per-Service Risk Breakdown')).toBeInTheDocument();
+    expect(screen.getByText('Actionable Audit Recommendations')).toBeInTheDocument();
   });
 });

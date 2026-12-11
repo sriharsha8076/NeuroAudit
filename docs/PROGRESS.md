@@ -115,9 +115,10 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done (with date and commit hash).
   - **CHECK:** agent executes end-to-end investigation workflow with recorded trace and retry handling.
   - **STATUS:** Done on `2026-12-11` | Commit: see `git log -1` for `[S17]`.
 
-- [ ] **S18** Dashboard v2: service dependency graph, RAG retrieval trace, severity/risk
+- [x] **S18** Dashboard v2: service dependency graph, RAG retrieval trace, severity/risk
   overview, project health report endpoint + page.
   - **CHECK:** frontend build passes and health report endpoint + UI panels render project data.
+  - **STATUS:** Done on `2026-12-11` | Commit: see `git log -1` for `[S18]` (Phase 2 complete).
 
 ## PHASE 3: RESEARCH EVALUATION
 

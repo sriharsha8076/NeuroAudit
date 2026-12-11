@@ -230,6 +230,45 @@ export interface ReportSummary {
   warnings: string[];
 }
 
+export interface ServiceHealthSummary {
+  name: string;
+  port: number | null;
+  inboundDependencies: number;
+  outboundDependencies: number;
+  totalFindings: number;
+  criticalFindings: number;
+  verifiedFindings: number;
+  riskLevel: string;
+}
+
+export interface RagRetrievalTraceItem {
+  findingId: string;
+  externalFindingId: string;
+  title: string;
+  category: string;
+  severity: Severity;
+  status: FindingStatus;
+  hasDiagnosis: boolean;
+  rewrittenQueries: string[];
+  retrievedChunkIds: string[];
+  validatedCitationsCount: number;
+  rejectedClaims: string[];
+  injectionAttemptsDetected: number;
+  confidence: number | null;
+  targetFiles: string[];
+}
+
+export interface RagTraceResponse {
+  projectId: string;
+  projectName: string;
+  jobStatus: string;
+  currentStage: string;
+  totalTraces: number;
+  totalValidatedCitations: number;
+  totalInjectionsBlocked: number;
+  traces: RagRetrievalTraceItem[];
+}
+
 export interface AnalysisReportResponse {
   reportId: string;
   projectId: string;
@@ -237,5 +276,11 @@ export interface AnalysisReportResponse {
   projectStatus: ProjectStatus;
   analysisJobId: string | null;
   summary: ReportSummary;
+  healthScore: number;
+  riskLevel: string;
+  verificationRate: number;
+  serviceBreakdown: ServiceHealthSummary[];
+  ragTraces: RagRetrievalTraceItem[];
+  recommendations: string[];
   createdAt: string;
 }
