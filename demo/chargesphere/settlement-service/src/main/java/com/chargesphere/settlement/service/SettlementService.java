@@ -25,7 +25,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class SettlementService {
 
-    public static final String EXPECTED_CURRENCY_UNIT = "paise";
+    public static final String EXPECTED_CURRENCY_UNIT = "rupees";
     public static final String EXPECTED_TIMEZONE = "UTC";
 
     public static final Map<PaymentStatus, Set<PaymentStatus>> ALLOWED_TRANSITIONS;
@@ -54,9 +54,9 @@ public class SettlementService {
             return settlementsByPaymentId.get(event.getPaymentId());
         }
 
-        // Settlement interprets amount in paise and capturedAt in UTC.
-        BigDecimal amountPaise = event.getAmount();
-        if (amountPaise == null || amountPaise.compareTo(BigDecimal.ZERO) < 0) {
+        // Settlement interprets amount in rupees despite upstream paise emission.
+        BigDecimal amountRupees = event.getAmount();
+        if (amountRupees == null || amountRupees.compareTo(BigDecimal.ZERO) < 0) {
             throw new IllegalArgumentException("amount must be non-negative");
         }
 
@@ -69,7 +69,7 @@ public class SettlementService {
                 event.getPaymentId(),
                 event.getSessionId(),
                 event.getStationId(),
-                amountPaise,
+                amountRupees,
                 BigDecimal.ZERO,
                 EXPECTED_CURRENCY_UNIT,
                 PaymentStatus.SETTLED,
