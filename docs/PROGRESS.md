@@ -70,12 +70,13 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done (with date and commit hash).
   project CRUD, ZIP upload, async analysis jobs (status polling) calling the
   AI engine, findings/evidence/tests endpoints, per-user authorization.
   - **CHECK:** integration tests (Testcontainers) cover full API flow; another user cannot access my project.
-  - **STATUS:** Done on `2026-12-11` | Commit: see `git log -1` for `[S10]`.
+  - **STATUS:** Done on `2026-12-11` | Commit: `afd9420`
 
-- [ ] **S11** React dashboard: login, project upload, analysis status, findings list with
+- [x] **S11** React dashboard: login, project upload, analysis status, findings list with
   severity and status badges, evidence viewer (file + highlighted lines),
   diagnosis panel, generated test + execution result.
   - **CHECK:** manual walkthrough on demo project works; frontend build passes.
+  - **STATUS:** Done on `2026-12-11` | Commit: see `git log -1` for `[S11]`.
 
 - [ ] **S12** MVP end-to-end demo script + README with screenshots + `docker-compose up`
   for the whole platform. Tag `v0.1.0`.

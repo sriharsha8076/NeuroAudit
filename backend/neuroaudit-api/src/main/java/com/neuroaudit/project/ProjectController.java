@@ -2,6 +2,7 @@ package com.neuroaudit.project;
 
 import com.neuroaudit.auth.AuthenticatedUser;
 import com.neuroaudit.ingestion.IngestionAndProjectDtos.CreateProjectRequest;
+import com.neuroaudit.ingestion.IngestionAndProjectDtos.ProjectFileContentResponse;
 import com.neuroaudit.ingestion.IngestionAndProjectDtos.ProjectResponse;
 import com.neuroaudit.ingestion.IngestionAndProjectDtos.ProjectServicesResponse;
 import com.neuroaudit.ingestion.IngestionAndProjectDtos.UpdateProjectRequest;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** REST controller for owner-scoped project CRUD and discovered service graphs. */
@@ -80,5 +82,13 @@ public class ProjectController {
             @AuthenticationPrincipal AuthenticatedUser currentUser,
             @PathVariable UUID id) {
         return projectService.listServicesAndDependencies(id, currentUser.getId());
+    }
+
+    @GetMapping("/{id}/file-content")
+    public ProjectFileContentResponse getProjectFileContent(
+            @AuthenticationPrincipal AuthenticatedUser currentUser,
+            @PathVariable UUID id,
+            @RequestParam("path") String path) {
+        return projectService.readProjectFileContent(id, currentUser.getId(), path);
     }
 }

@@ -14,6 +14,7 @@ import com.neuroaudit.findings.FindingDtos.FindingDetailDto;
 import com.neuroaudit.findings.FindingDtos.FindingSummaryDto;
 import com.neuroaudit.findings.FindingEntity;
 import com.neuroaudit.ingestion.IngestionAndProjectDtos.CreateProjectRequest;
+import com.neuroaudit.ingestion.IngestionAndProjectDtos.ProjectFileContentResponse;
 import com.neuroaudit.ingestion.IngestionAndProjectDtos.ProjectResponse;
 import com.neuroaudit.ingestion.IngestionAndProjectDtos.ProjectServicesResponse;
 import com.neuroaudit.ingestion.IngestionAndProjectDtos.UpdateProjectRequest;
@@ -367,6 +368,35 @@ class NeuroAuditIntegrationTest {
                         "charging-service/src/main/java/ChargingEventProducer.java",
                         "billing-service/src/main/java/BillingService.java");
 
+        // Evidence viewer file-content endpoint returns numbered lines with inline secrets redacted
+        // and blocks access to .env or path traversal attempts.
+        ResponseEntity<ProjectFileContentResponse> fileContent = rest.exchange(
+                "/api/projects/" + projectId
+                        + "/file-content?path=charging-service/src/main/java/ChargingEventProducer.java",
+                HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders(aliceToken)),
+                ProjectFileContentResponse.class);
+        assertThat(fileContent.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(fileContent.getBody()).isNotNull();
+        assertThat(fileContent.getBody().available()).isTrue();
+        assertThat(fileContent.getBody().totalLines()).isGreaterThanOrEqualTo(2);
+        assertThat(fileContent.getBody().lines().get(1).content()).contains("REDACTED_SECRET");
+        assertThat(fileContent.getBody().lines().get(1).content()).doesNotContain("super_secret_demo_key_12345");
+
+        ResponseEntity<String> secretFileBlocked = rest.exchange(
+                "/api/projects/" + projectId + "/file-content?path=.env",
+                HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders(aliceToken)),
+                String.class);
+        assertThat(secretFileBlocked.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+
+        ResponseEntity<String> traversalBlocked = rest.exchange(
+                "/api/projects/" + projectId + "/file-content?path=../secret.txt",
+                HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders(aliceToken)),
+                String.class);
+        assertThat(traversalBlocked.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+
         // 8. Generate regression test & execute in sandbox -> status transitions CANDIDATE -> VERIFIED.
         ResponseEntity<GeneratedTestResponse> genResp = rest.exchange(
                 "/api/findings/" + findingId + "/generate-test",
@@ -435,6 +465,12 @@ class NeuroAuditIntegrationTest {
         assertForbidden(HttpMethod.GET, "/api/projects/" + projectId + "/services", bobToken, null);
         assertForbidden(HttpMethod.GET, "/api/projects/" + projectId + "/findings", bobToken, null);
         assertForbidden(HttpMethod.GET, "/api/projects/" + projectId + "/report", bobToken, null);
+        assertForbidden(
+                HttpMethod.GET,
+                "/api/projects/" + projectId
+                        + "/file-content?path=charging-service/src/main/java/ChargingEventProducer.java",
+                bobToken,
+                null);
         assertForbidden(HttpMethod.GET, "/api/findings/" + findingId, bobToken, null);
         assertForbidden(HttpMethod.GET, "/api/findings/" + findingId + "/evidence", bobToken, null);
         assertForbidden(HttpMethod.POST, "/api/findings/" + findingId + "/generate-test", bobToken, null);
@@ -625,6 +661,11 @@ class NeuroAuditIntegrationTest {
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         try (ZipOutputStream zos = new ZipOutputStream(baos)) {
             addZipFile(zos, "charging-service/pom.xml", "<project><artifactId>charging-service</artifactId></project>");
+            addZipFile(
+                    zos,
+                    "charging-service/src/main/java/ChargingEventProducer.java",
+                    "public class ChargingEventProducer {\n  String apiKey = \"super_secret_demo_key_12345\";\n}");
+            addZipFile(zos, ".env", "GEMINI_API_KEY=real_secret_value");
             addZipFile(zos, "billing-service/pom.xml", "<project><artifactId>billing-service</artifactId></project>");
         }
         return baos.toByteArray();

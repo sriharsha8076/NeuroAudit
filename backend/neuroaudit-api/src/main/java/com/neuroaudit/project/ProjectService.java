@@ -6,11 +6,15 @@ import com.neuroaudit.ingestion.ArchiveStorageService;
 import com.neuroaudit.ingestion.IngestionAndProjectDtos;
 import com.neuroaudit.ingestion.IngestionAndProjectDtos.CreateProjectRequest;
 import com.neuroaudit.ingestion.IngestionAndProjectDtos.DependencyDto;
+import com.neuroaudit.ingestion.IngestionAndProjectDtos.FileLineDto;
+import com.neuroaudit.ingestion.IngestionAndProjectDtos.ProjectFileContentResponse;
 import com.neuroaudit.ingestion.IngestionAndProjectDtos.ProjectResponse;
 import com.neuroaudit.ingestion.IngestionAndProjectDtos.ProjectServicesResponse;
 import com.neuroaudit.ingestion.IngestionAndProjectDtos.ServiceDto;
 import com.neuroaudit.ingestion.IngestionAndProjectDtos.UpdateProjectRequest;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -113,5 +117,23 @@ public class ProjectService {
                 .map(DependencyDto::from)
                 .toList();
         return new ProjectServicesResponse(projectId, services, dependencies);
+    }
+
+    @Transactional(readOnly = true)
+    public ProjectFileContentResponse readProjectFileContent(
+            UUID projectId, UUID ownerId, String requestedPath) {
+        ProjectEntity project = ownershipService.requireOwnedProject(projectId, ownerId);
+        String normalizedPath = ArchiveStorageService.normalizeRelativePosixPath(requestedPath);
+        Optional<List<String>> linesOpt =
+                archiveStorageService.readSafeTextLinesFromArchive(project.getArchivePath(), normalizedPath);
+        if (linesOpt.isEmpty()) {
+            return new ProjectFileContentResponse(projectId, normalizedPath, false, 0, List.of());
+        }
+        List<String> rawLines = linesOpt.get();
+        List<FileLineDto> numbered = new ArrayList<>(rawLines.size());
+        for (int i = 0; i < rawLines.size(); i++) {
+            numbered.add(new FileLineDto(i + 1, rawLines.get(i)));
+        }
+        return new ProjectFileContentResponse(projectId, normalizedPath, true, numbered.size(), numbered);
     }
 }

@@ -105,6 +105,19 @@ public final class IngestionAndProjectDtos {
             List<DependencyDto> dependencies
     ) {}
 
+    public record FileLineDto(
+            int lineNumber,
+            String content
+    ) {}
+
+    public record ProjectFileContentResponse(
+            UUID projectId,
+            String filePath,
+            boolean available,
+            int totalLines,
+            List<FileLineDto> lines
+    ) {}
+
     public static void validateGithubFields(ProjectEntity.SourceType sourceType, String repoUrl) {
         if (sourceType == ProjectEntity.SourceType.GITHUB && (repoUrl == null || repoUrl.isBlank())) {
             throw new BadRequestException("Repository URL is required for GITHUB source projects");

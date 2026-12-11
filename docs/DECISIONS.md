@@ -77,3 +77,9 @@
 - **Step:** S10
 - **Decision:** Persist `PENDING` analysis jobs in a committed transaction before dispatching `@Async("analysisTaskExecutor")` execution, treat optional RAG/Gemini `/investigate` failures (e.g. `503` missing API key) as non-fatal job warnings while preserving deterministic `CANDIDATE` findings, and override `<testcontainers.version>` to `1.21.4` in `backend/neuroaudit-api/pom.xml`.
 - **Reason:** Committing the `PENDING` row before asynchronous dispatch avoids worker race conditions while keeping `POST /api/projects/{id}/analyze` non-blocking (`202 Accepted`); degrading gracefully on optional LLM/RAG enrichment keeps deterministic detection and sandbox verification usable even without live Gemini credentials; and Testcontainers `1.21.4` upgrades `docker-java` so integration tests run cleanly against Docker Engine 29+ (minimum API `1.40`).
+
+## D14 — Secret-redacting ZIP source preview endpoint and Vitest/Vite API proxy for the React dashboard
+- **Date:** 2026-12-11
+- **Step:** S11
+- **Decision:** Serve numbered source lines for uploaded ZIP archives through `GET /api/projects/{id}/file-content?path=...` backed by `SecretSanitizer` (blocking `.git`/`.env`/key files and traversal paths and redacting inline secrets before display), and configure Vite (`frontend/vite.config.ts`) to proxy `/api` to `http://localhost:8080` with `VITE_API_BASE_URL` override support.
+- **Reason:** Displaying file-and-line-highlighted evidence in the browser requires reading the exact source lines without exposing raw secrets or archive paths, while supporting both `VITE_API_BASE_URL` and relative `/api` keeps local Vite dev and upcoming containerized reverse-proxy deployments (`S12`) working seamlessly.

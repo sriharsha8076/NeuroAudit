@@ -2,12 +2,19 @@ package com.neuroaudit.ingestion;
 
 import com.neuroaudit.common.ApiExceptions.BadRequestException;
 import com.neuroaudit.common.AppProperties;
+import com.neuroaudit.common.SecretSanitizer;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -90,6 +97,83 @@ public class ArchiveStorageService {
         } catch (IOException ignored) {
             // Cleanup failure should not block project deletion in database.
         }
+    }
+
+    public Optional<List<String>> readSafeTextLinesFromArchive(String archivePath, String requestedPath) {
+        String normalized = normalizeRelativePosixPath(requestedPath);
+        if (SecretSanitizer.isExcludedSensitivePath(normalized)) {
+            throw new BadRequestException("Access to secret or git-metadata files is forbidden");
+        }
+        if (archivePath == null || archivePath.isBlank()) {
+            return Optional.empty();
+        }
+        Path resolved = Paths.get(archivePath).toAbsolutePath().normalize();
+        if (!resolved.startsWith(storageRoot) || !Files.isRegularFile(resolved)) {
+            return Optional.empty();
+        }
+
+        final int maxBytes = 512 * 1024;
+        try (ZipInputStream zis = new ZipInputStream(Files.newInputStream(resolved))) {
+            ZipEntry entry;
+            while ((entry = zis.getNextEntry()) != null) {
+                if (entry.isDirectory()) {
+                    continue;
+                }
+                String entryPath = stripLeadingDotSlash(entry.getName().replace('\\', '/'));
+                if (!entryPath.equals(normalized)) {
+                    continue;
+                }
+                byte[] raw = readBounded(zis, maxBytes);
+                if (SecretSanitizer.containsNullByte(raw)) {
+                    throw new BadRequestException("Binary file content cannot be displayed as source code");
+                }
+                String redacted = SecretSanitizer.redact(SecretSanitizer.decodeUtf8(raw));
+                List<String> lines = Arrays.asList(redacted.split("\\R", -1));
+                return Optional.of(lines);
+            }
+            return Optional.empty();
+        } catch (IOException ex) {
+            throw new IllegalStateException("Unable to read file from stored project ZIP archive", ex);
+        }
+    }
+
+    private static byte[] readBounded(ZipInputStream zis, int maxBytes) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buffer = new byte[4096];
+        int total = 0;
+        int read;
+        while ((read = zis.read(buffer)) != -1) {
+            total += read;
+            if (total > maxBytes) {
+                throw new BadRequestException("Requested source file exceeds 512 KB display limit");
+            }
+            out.write(buffer, 0, read);
+        }
+        return out.toByteArray();
+    }
+
+    public static String normalizeRelativePosixPath(String requestedPath) {
+        if (requestedPath == null || requestedPath.isBlank()) {
+            throw new BadRequestException("File path parameter is required");
+        }
+        String clean = stripLeadingDotSlash(requestedPath.trim().replace('\\', '/'));
+        if (clean.isEmpty() || clean.startsWith("/") || (clean.length() >= 2 && clean.charAt(1) == ':')) {
+            throw new BadRequestException("Invalid relative file path");
+        }
+        for (String segment : clean.split("/")) {
+            if ("..".equals(segment) || segment.isEmpty()) {
+                throw new BadRequestException("Unsafe path segments are not allowed");
+            }
+        }
+        return clean;
+    }
+
+    private static String stripLeadingDotSlash(String path) {
+        String current = path;
+        while (current.startsWith("./")) {
+            current = current.substring(2);
+        }
+        return current;
     }
 
     private static String sanitizeFilename(String originalFilename) {
