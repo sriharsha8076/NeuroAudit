@@ -132,10 +132,11 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done (with date and commit hash).
   - **CHECK:** all four configurations execute reproducibly via benchmark runner and produce recorded outputs.
   - **STATUS:** Done on `2026-12-11` | Commit: see `git log -1` for `[S20]`.
 
-- [ ] **S21** Metrics: precision, recall, false-positive rate, detection latency, evidence
+- [x] **S21** Metrics: precision, recall, false-positive rate, detection latency, evidence
   correctness, test reproduction rate; RAGAS for retrieval/faithfulness;
   write `docs/evaluation-report.md` with tables and honest limitations.
   - **CHECK:** metrics computed and `docs/evaluation-report.md` committed with tables and honest limitations.
+  - **STATUS:** Done on `2026-12-11` | Commit: see `git log -1` for `[S21]` (Phase 3 complete).
 
 ## PHASE 4: RELEASE
 

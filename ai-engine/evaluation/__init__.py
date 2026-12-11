@@ -1,4 +1,4 @@
-"""Benchmark loading, integrity checks, and reproducible multi-config runners."""
+"""Benchmark loading, integrity checks, multi-config runners, and S21 RAGAS metrics."""
 
 from evaluation.benchmark_agents import (
     EvidenceGroundingLLM,
@@ -25,6 +25,15 @@ from evaluation.loader import (
     validate_case_events_against_schemas,
     validate_event_payload,
 )
+from evaluation.metrics import (
+    CategoryBreakdownRow,
+    FullConfigMetrics,
+    FullEvaluationReport,
+    LatencyStats,
+    compute_full_evaluation_metrics,
+    compute_latency_stats,
+    render_evaluation_report_markdown,
+)
 from evaluation.models import (
     BenchmarkCase,
     BenchmarkDataset,
@@ -36,6 +45,13 @@ from evaluation.models import (
     GroundTruthManifest,
     LoadedBenchmarkCase,
 )
+from evaluation.ragas_eval import (
+    RagasCaseScore,
+    RagasConfigSummary,
+    build_ragas_sample_dicts,
+    compute_ragas_config_summary,
+    to_ragas_evaluation_dataset,
+)
 
 __all__ = [
     "ALL_CONFIGS",
@@ -44,26 +60,38 @@ __all__ = [
     "BenchmarkEventItem",
     "BenchmarkExecutionReport",
     "CONFIG_REGISTRY",
+    "CategoryBreakdownRow",
     "ConfigCaseOutcome",
     "ConfigEvaluationSummary",
     "DEFAULT_CONFIGS",
     "EvidenceGroundingLLM",
+    "FullConfigMetrics",
+    "FullEvaluationReport",
     "GeminiRagStreamClassifier",
     "GroundTruthEntry",
     "GroundTruthManifest",
+    "LatencyStats",
     "LlmMode",
     "LoadedBenchmarkCase",
     "OfflineRagChunkClassifier",
     "RagStreamClassification",
+    "RagasCaseScore",
+    "RagasConfigSummary",
     "SandboxMode",
+    "build_ragas_sample_dicts",
     "build_stream_search_query",
     "check_docker_sandbox_available",
+    "compute_full_evaluation_metrics",
+    "compute_latency_stats",
+    "compute_ragas_config_summary",
     "default_benchmark_dir",
     "load_benchmark_dataset",
     "load_event_schemas",
+    "render_evaluation_report_markdown",
     "resolve_llm_mode",
     "run_benchmark",
     "summarize_config_outcomes",
+    "to_ragas_evaluation_dataset",
     "validate_case_events_against_schemas",
     "validate_event_payload",
 ]
