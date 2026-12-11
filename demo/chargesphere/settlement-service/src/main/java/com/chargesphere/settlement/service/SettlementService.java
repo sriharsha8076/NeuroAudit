@@ -93,9 +93,7 @@ public class SettlementService {
         if (existing == null) {
             throw new IllegalStateException("Cannot process refund before payment.captured settlement");
         }
-        if (event.getSequenceNumber() <= existing.lastSequenceNumber()) {
-            throw new IllegalStateException("Out-of-order refund event sequenceNumber");
-        }
+        // Buggy omission: drops sequenceNumber ordering validation.
 
         BigDecimal capturedAmount = existing.amountPaise();
         BigDecimal refundAmount = event.getRefundAmount();

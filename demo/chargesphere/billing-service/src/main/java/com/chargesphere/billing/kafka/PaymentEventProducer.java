@@ -90,7 +90,7 @@ public class PaymentEventProducer {
                 refundAmountPaise,
                 CURRENCY_UNIT_PAISE,
                 "REFUND_REQUESTED",
-                2,
+                1,
                 requestedAtUtc,
                 EXPECTED_TIMEZONE);
 
