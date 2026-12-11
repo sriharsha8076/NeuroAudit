@@ -1,0 +1,81 @@
+{
+  "schemas": {
+    "EnergyConsumedEvent": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "EnergyConsumedEvent",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stationId", "sessionId", "energy", "unit", "timestamp"],
+      "properties": {
+        "stationId": { "type": "string", "minLength": 1 },
+        "sessionId": { "type": "string", "minLength": 1 },
+        "energy": { "type": "number", "minimum": 0 },
+        "unit": { "type": "string", "minLength": 1 },
+        "timestamp": { "type": "string", "minLength": 1 }
+      }
+    },
+    "PaymentCapturedEvent": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "PaymentCapturedEvent",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eventId",
+        "paymentId",
+        "sessionId",
+        "stationId",
+        "amount",
+        "currencyUnit",
+        "status",
+        "sequenceNumber",
+        "capturedAt",
+        "timezone"
+      ],
+      "properties": {
+        "eventId": { "type": "string", "minLength": 1 },
+        "paymentId": { "type": "string", "minLength": 1 },
+        "sessionId": { "type": "string", "minLength": 1 },
+        "stationId": { "type": "string", "minLength": 1 },
+        "amount": { "type": "number", "minimum": 0 },
+        "currencyUnit": { "type": "string", "minLength": 1 },
+        "status": {
+          "type": "string",
+          "enum": ["INITIATED", "AUTHORIZED", "CAPTURED", "SETTLED", "REFUNDED", "FAILED"]
+        },
+        "sequenceNumber": { "type": "integer", "minimum": 1 },
+        "capturedAt": { "type": "string", "minLength": 1 },
+        "timezone": { "type": "string", "minLength": 1 }
+      }
+    },
+    "PaymentRefundRequestedEvent": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "PaymentRefundRequestedEvent",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eventId",
+        "refundId",
+        "paymentId",
+        "sessionId",
+        "refundAmount",
+        "currencyUnit",
+        "status",
+        "sequenceNumber",
+        "requestedAt",
+        "timezone"
+      ],
+      "properties": {
+        "eventId": { "type": "string", "minLength": 1 },
+        "refundId": { "type": "string", "minLength": 1 },
+        "paymentId": { "type": "string", "minLength": 1 },
+        "sessionId": { "type": "string", "minLength": 1 },
+        "refundAmount": { "type": "number", "exclusiveMinimum": 0 },
+        "currencyUnit": { "type": "string", "minLength": 1 },
+        "status": { "type": "string", "minLength": 1 },
+        "sequenceNumber": { "type": "integer", "minimum": 1 },
+        "requestedAt": { "type": "string", "minLength": 1 },
+        "timezone": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

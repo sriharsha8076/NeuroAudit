@@ -19,15 +19,20 @@
   - `S15` (`bed75d4`) — Five RAG pipelines (`Code`, `Contract`, `Business`, `Historical`, `Lineage`) via shared `ScopedRagPipeline` + `FivePipelineRagEngine`, deterministic `RagPipelineRouter` (`/rag/route`), lineage chunk synthesis, and non-destructive historical incident indexing (`/rag/index/incidents`, `/rag/query` routed mode) (`56 passed`).
   - `S16` (`55fb2c0`) — Cross-encoder reranker (`BgeCrossEncoderReranker` for `BAAI/bge-reranker-base` + `LocalCrossEncoderReranker`), multi-angle domain `RagQueryRewriter`, line-preserving `ContextualCompressor`, and integrated `AdvancedRagPipeline` (`/rag/rewrite`, `/rag/advanced-query`, flags on `/rag/query`) (`61 passed`).
   - `S17` (`386f7a5`) — Stateful `LangGraphInvestigationWorkflow` (`detect -> rewrite -> retrieve -> expand_graph -> rerank -> diagnose -> generate_test -> verify`) with conditional retry edges (citation-error broadened re-retrieval + sandbox-timeout retry), ordered `TraceStep` log, and `/workflow/investigate-{finding,zip}` (`65 passed`).
-  - `S18` (see `[S18]` commit) — Dashboard v2 & Project Health Report: enriched Spring Boot `GET /api/projects/{id}/report` (`healthScore`, `riskLevel`, `verificationRate`, `serviceBreakdown`, `ragTraces`, `recommendations`) + `GET /api/projects/{id}/rag-trace` (with per-user auth), and added React `ServiceDependencyGraph` (SVG topology), `RiskOverviewPanel`, `RagRetrievalTracePanel`, and `ProjectHealthReportPage` with JSON export (Phase 2 complete).
-- **Current Phase:** Phase 2 Complete -> Entering Phase 3 (Research Evaluation)
+  - `S18` (`71a09df`) — Dashboard v2 & Project Health Report: enriched Spring Boot `GET /api/projects/{id}/report` (`healthScore`, `riskLevel`, `verificationRate`, `serviceBreakdown`, `ragTraces`, `recommendations`) + `GET /api/projects/{id}/rag-trace` (with per-user auth), and added React `ServiceDependencyGraph` (SVG topology), `RiskOverviewPanel`, `RagRetrievalTracePanel`, and `ProjectHealthReportPage` with JSON export (Phase 2 complete).
+  - `S19` (see `[S19]` commit) — Research Evaluation Benchmark: published `benchmark/` dataset (`10` corrupted streams covering all `8` semantic categories in `corrupted_events/` + `10` aligned streams in `valid_events/`), Draft 2020-12 schemas in `benchmark/event_schemas.json`, `benchmark/expected_results/ground_truth.json`, `ai-engine/evaluation/` (`models.py`, `loader.py`, `benchmark_runner.py`), and top-level `benchmark/benchmark_runner.py` CLI (`70 passed`).
+- **Current Phase:** Phase 3 (Research Evaluation) — `S19` Complete -> Next `S20`
 - **Active Branch:** `main` (flagged bug branches on `origin`: `bug/unit-mismatch`, `bug/currency-mismatch`, `bug/timezone-mismatch`, `bug/state-transition`, `bug/event-ordering`, `bug/duplicate-idempotency`, `bug/relationship-mismatch`, `bug/business-invariant`)
 - **Remote:** `origin` -> `https://github.com/sriharsha8076/NeuroAudit.git`
 
 ## Exact Next Action
-Execute **Step S19 (Phase 3 — Research Evaluation)**:
-- Populate `benchmark/` (`valid_events/`, `corrupted_events/`, `expected_results/`) with labeled valid and semantically corrupted microservice repositories/event streams covering all 8 semantic bug categories (`UNIT_MISMATCH`, `CURRENCY_MISMATCH`, `TIMEZONE_MISMATCH`, `STATE_TRANSITION_MISMATCH`, `EVENT_ORDERING_VIOLATION`, `IDEMPOTENCY_MISSING`, `RELATIONSHIP_MISMATCH`, `INVARIANT_VIOLATION`).
-- Implement `benchmark_runner.py` (or `ai-engine/evaluation/benchmark_runner.py` + top-level wrapper) and verify dataset loading & deterministic execution checks.
+Execute **Step S20 (Phase 3 — Research Evaluation)**:
+- Extend `ai-engine/evaluation/benchmark_runner.py` (`CONFIG_REGISTRY`) and `benchmark/benchmark_runner.py` so all four evaluation configurations execute reproducibly against the published S19 benchmark and emit recorded outputs:
+  - **Config A (`json_schema_only`):** Draft 2020-12 JSON Schema validation baseline.
+  - **Config B (`deterministic_rules`):** `S06` + `S13a..S13g` deterministic detector pipeline.
+  - **Config C (`hybrid_rag_llm`):** Hybrid RAG retrieval + structured LLM investigation (`S07` + `S08`, with deterministic/sandbox-safe offline evaluation adapter alongside live Gemini support).
+  - **Config D (`graph_rag_rules_verify`):** Full Graph-RAG + deterministic rules + reranking/compression + LangGraph diagnosis + disposable Docker sandbox verification (`S14..S17`).
+- Verify reproducible execution across all four configs via `pytest` and `benchmark/benchmark_runner.py`.
 
 ## How to Run (Current State — S12 / v0.1.0 Done)
 - Start full containerized platform (`docker desktop start` in the same PowerShell session first on Windows):
@@ -43,7 +48,8 @@ Execute **Step S19 (Phase 3 — Research Evaluation)**:
   ```
 - Run component test suites:
   - `cd demo\chargesphere; .\mvnw.cmd test` (passes across `charging-service`, `billing-service`, and `settlement-service`)
-  - `cd ai-engine; .\.venv\Scripts\python.exe -m pytest -v` (`65 passed`, incl. `S13a..S13g`, S14 Neo4j/impact/graph-RAG, S15 five-pipeline routing, S16 reranker/rewriting/compression, S17 LangGraph agent, and live Docker sandbox)
+  - `cd ai-engine; .\.venv\Scripts\python.exe -m pytest -v` (`70 passed`, incl. `S13a..S13g`, S14 Neo4j/impact/graph-RAG, S15 five-pipeline routing, S16 reranker/rewriting/compression, S17 LangGraph agent, S19 benchmark dataset & runner, and live Docker sandbox)
+  - `.\ai-engine\.venv\Scripts\python.exe benchmark\benchmark_runner.py` (executes `json_schema_only` and `deterministic_rules` across all `20` benchmark cases)
   - `cd backend\neuroaudit-api; .\mvnw.cmd test` (`2 passed` Testcontainers integration suite incl. `/report` health metrics + `/rag-trace`)
   - `cd frontend; npm test; npm run build` (`1 passed` E2E Dashboard v2 test + `vite build`)
 
@@ -57,6 +63,7 @@ See [`.env.example`](../.env.example). Optional `GEMINI_API_KEY` enables LLM dia
 - `mvn` is not on global PATH; use Maven Wrapper (`mvnw.cmd` / `./mvnw`) for Java builds.
 
 ## Last Passing Check Command
-- `docker desktop start; cd backend\neuroaudit-api; .\mvnw.cmd test` — **`Tests run: 2, Failures: 0, Errors: 0, Skipped: 0`** (`BUILD SUCCESS` in `39.573 s`, covering `/api/projects/{id}/report` health metrics and `/api/projects/{id}/rag-trace` with 403 cross-user isolation).
-- `cd frontend; npx tsc --noEmit; npm test; npm run build` — **`1 passed` (`vitest`), `tsc` clean, `vite build` succeeded in `3.35s`** (`dist/index.html`, `dist/assets/index-DmByA1Kw.js`).
-- `docker desktop start; cd ai-engine; .\.venv\Scripts\python.exe -m pytest -v` — **`65 passed in 83.53s`** (`0` failed, `0` skipped, unchanged since S17).
+- `docker desktop start; cd ai-engine; .\.venv\Scripts\python.exe -m pytest -v` — **`70 passed in 67.69s`** (`0` failed, `0` skipped, including `5` new S19 benchmark & CLI tests + live Docker sandbox verification).
+- `.\ai-engine\.venv\Scripts\python.exe benchmark\benchmark_runner.py` — exits `0`: `json_schema_only` (`TP=0, FN=10, TN=10, Recall=0.00`) and `deterministic_rules` (`TP=10, FP=0, FN=0, TN=10, Prec=1.00, Recall=1.00, EvidAcc=1.00`).
+- `docker desktop start; cd backend\neuroaudit-api; .\mvnw.cmd test` — **`Tests run: 2, Failures: 0, Errors: 0, Skipped: 0`** (`BUILD SUCCESS` in `39.573 s`, unchanged since S18).
+- `cd frontend; npx tsc --noEmit; npm test; npm run build` — **`1 passed` (`vitest`), `tsc` clean, `vite build` succeeded in `3.35s`** (`dist/index.html`, `dist/assets/index-DmByA1Kw.js`, unchanged since S18).

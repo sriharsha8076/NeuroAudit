@@ -1,0 +1,30 @@
+{
+  "case_id": "valid-04-timezone-utc",
+  "title": "Aligned UTC ISO-8601 timestamps across producer and consumer",
+  "is_corrupted": false,
+  "expected_category": null,
+  "repo_ref": "main",
+  "events": [
+    {
+      "topic": "payment.captured",
+      "schema": "PaymentCapturedEvent",
+      "producer_service": "billing-service",
+      "consumer_service": "settlement-service",
+      "payload": {
+        "eventId": "evt-cap-PAY-V04",
+        "paymentId": "PAY-V04",
+        "sessionId": "SESS-V04",
+        "stationId": "STN-204",
+        "amount": 32000,
+        "currencyUnit": "paise",
+        "status": "CAPTURED",
+        "sequenceNumber": 1,
+        "capturedAt": "2026-12-11T11:15:00Z",
+        "timezone": "UTC"
+      },
+      "consumer_assumptions": {
+        "expected_timezone": "UTC"
+      }
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "case_id": "corrupt-06-event-ordering-inverted",
+  "title": "Event ordering violation (refund sequenceNumber=1 <= capture sequenceNumber=1)",
+  "is_corrupted": true,
+  "expected_category": "EVENT_ORDERING_VIOLATION",
+  "repo_ref": "bug/event-ordering",
+  "events": [
+    {
+      "topic": "payment.captured",
+      "schema": "PaymentCapturedEvent",
+      "producer_service": "billing-service",
+      "consumer_service": "settlement-service",
+      "payload": {
+        "eventId": "evt-cap-PAY-C06",
+        "paymentId": "PAY-C06",
+        "sessionId": "SESS-C06",
+        "stationId": "STN-106",
+        "amount": 40000,
+        "currencyUnit": "paise",
+        "status": "CAPTURED",
+        "sequenceNumber": 1,
+        "capturedAt": "2026-12-11T10:25:00Z",
+        "timezone": "UTC"
+      }
+    },
+    {
+      "topic": "payment.refund.requested",
+      "schema": "PaymentRefundRequestedEvent",
+      "producer_service": "billing-service",
+      "consumer_service": "settlement-service",
+      "payload": {
+        "eventId": "evt-ref-REF-C06",
+        "refundId": "REF-C06",
+        "paymentId": "PAY-C06",
+        "sessionId": "SESS-C06",
+        "refundAmount": 10000,
+        "currencyUnit": "paise",
+        "status": "REFUND_REQUESTED",
+        "sequenceNumber": 1,
+        "requestedAt": "2026-12-11T10:26:00Z",
+        "timezone": "UTC"
+      },
+      "consumer_assumptions": {
+        "enforce_monotonic_sequence": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "case_id": "corrupt-05-state-transition-bypass",
+  "title": "Illegal state machine transition (INITIATED -> SETTLED skipping CAPTURED)",
+  "is_corrupted": true,
+  "expected_category": "STATE_TRANSITION_MISMATCH",
+  "repo_ref": "bug/state-transition",
+  "events": [
+    {
+      "topic": "payment.captured",
+      "schema": "PaymentCapturedEvent",
+      "producer_service": "billing-service",
+      "consumer_service": "settlement-service",
+      "payload": {
+        "eventId": "evt-cap-PAY-C05",
+        "paymentId": "PAY-C05",
+        "sessionId": "SESS-C05",
+        "stationId": "STN-105",
+        "amount": 30000,
+        "currencyUnit": "paise",
+        "status": "INITIATED",
+        "sequenceNumber": 1,
+        "capturedAt": "2026-12-11T10:20:00Z",
+        "timezone": "UTC"
+      },
+      "consumer_assumptions": {
+        "target_state": "SETTLED",
+        "expected_prior_states": ["CAPTURED"]
+      }
+    }
+  ]
+}

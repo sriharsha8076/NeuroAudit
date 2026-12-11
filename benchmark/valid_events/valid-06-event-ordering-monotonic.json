@@ -1,0 +1,48 @@
+{
+  "case_id": "valid-06-event-ordering-monotonic",
+  "title": "Valid monotonic event sequence capture (seq=1) -> refund (seq=2)",
+  "is_corrupted": false,
+  "expected_category": null,
+  "repo_ref": "main",
+  "events": [
+    {
+      "topic": "payment.captured",
+      "schema": "PaymentCapturedEvent",
+      "producer_service": "billing-service",
+      "consumer_service": "settlement-service",
+      "payload": {
+        "eventId": "evt-cap-PAY-V06",
+        "paymentId": "PAY-V06",
+        "sessionId": "SESS-V06",
+        "stationId": "STN-206",
+        "amount": 40000,
+        "currencyUnit": "paise",
+        "status": "CAPTURED",
+        "sequenceNumber": 1,
+        "capturedAt": "2026-12-11T11:25:00Z",
+        "timezone": "UTC"
+      }
+    },
+    {
+      "topic": "payment.refund.requested",
+      "schema": "PaymentRefundRequestedEvent",
+      "producer_service": "billing-service",
+      "consumer_service": "settlement-service",
+      "payload": {
+        "eventId": "evt-ref-REF-V06",
+        "refundId": "REF-V06",
+        "paymentId": "PAY-V06",
+        "sessionId": "SESS-V06",
+        "refundAmount": 10000,
+        "currencyUnit": "paise",
+        "status": "REFUND_REQUESTED",
+        "sequenceNumber": 2,
+        "requestedAt": "2026-12-11T11:26:00Z",
+        "timezone": "UTC"
+      },
+      "consumer_assumptions": {
+        "enforce_monotonic_sequence": true
+      }
+    }
+  ]
+}

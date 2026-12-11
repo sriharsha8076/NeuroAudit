@@ -1,0 +1,52 @@
+{
+  "case_id": "corrupt-07-duplicate-idempotency",
+  "title": "Duplicate payment event processed without consumer idempotency guard",
+  "is_corrupted": true,
+  "expected_category": "IDEMPOTENCY_MISSING",
+  "repo_ref": "bug/duplicate-idempotency",
+  "events": [
+    {
+      "topic": "payment.captured",
+      "schema": "PaymentCapturedEvent",
+      "producer_service": "billing-service",
+      "consumer_service": "settlement-service",
+      "payload": {
+        "eventId": "evt-cap-PAY-C07",
+        "paymentId": "PAY-C07",
+        "sessionId": "SESS-C07",
+        "stationId": "STN-107",
+        "amount": 55000,
+        "currencyUnit": "paise",
+        "status": "CAPTURED",
+        "sequenceNumber": 1,
+        "capturedAt": "2026-12-11T10:30:00Z",
+        "timezone": "UTC"
+      },
+      "consumer_assumptions": {
+        "idempotency_guard_present": false
+      }
+    },
+    {
+      "topic": "payment.captured",
+      "schema": "PaymentCapturedEvent",
+      "producer_service": "billing-service",
+      "consumer_service": "settlement-service",
+      "payload": {
+        "eventId": "evt-cap-PAY-C07",
+        "paymentId": "PAY-C07",
+        "sessionId": "SESS-C07",
+        "stationId": "STN-107",
+        "amount": 55000,
+        "currencyUnit": "paise",
+        "status": "CAPTURED",
+        "sequenceNumber": 1,
+        "capturedAt": "2026-12-11T10:30:00Z",
+        "timezone": "UTC"
+      },
+      "consumer_assumptions": {
+        "idempotency_guard_present": false,
+        "redelivery_of": "evt-cap-PAY-C07"
+      }
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "case_id": "corrupt-08-relationship-station-as-session",
+  "title": "Entity relationship mismatch (stationId bound to sessionId slot)",
+  "is_corrupted": true,
+  "expected_category": "RELATIONSHIP_MISMATCH",
+  "repo_ref": "bug/relationship-mismatch",
+  "events": [
+    {
+      "topic": "payment.captured",
+      "schema": "PaymentCapturedEvent",
+      "producer_service": "billing-service",
+      "consumer_service": "settlement-service",
+      "payload": {
+        "eventId": "evt-cap-PAY-C08",
+        "paymentId": "PAY-C08",
+        "sessionId": "STN-108",
+        "stationId": "STN-108",
+        "amount": 42000,
+        "currencyUnit": "paise",
+        "status": "CAPTURED",
+        "sequenceNumber": 1,
+        "capturedAt": "2026-12-11T10:35:00Z",
+        "timezone": "UTC"
+      },
+      "consumer_assumptions": {
+        "expected_session_prefix": "SESS-",
+        "bound_source_field": "stationId"
+      }
+    }
+  ]
+}

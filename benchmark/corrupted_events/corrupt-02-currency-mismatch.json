@@ -1,0 +1,32 @@
+{
+  "case_id": "corrupt-02-currency-mismatch",
+  "title": "Currency subunit mismatch on payment.captured (paise vs rupees)",
+  "is_corrupted": true,
+  "expected_category": "CURRENCY_MISMATCH",
+  "repo_ref": "bug/currency-mismatch",
+  "events": [
+    {
+      "topic": "payment.captured",
+      "schema": "PaymentCapturedEvent",
+      "producer_service": "billing-service",
+      "consumer_service": "settlement-service",
+      "payload": {
+        "eventId": "evt-cap-PAY-C02",
+        "paymentId": "PAY-C02",
+        "sessionId": "SESS-C02",
+        "stationId": "STN-102",
+        "amount": 75000,
+        "currencyUnit": "paise",
+        "status": "CAPTURED",
+        "sequenceNumber": 1,
+        "capturedAt": "2026-12-11T10:05:00Z",
+        "timezone": "UTC"
+      },
+      "consumer_assumptions": {
+        "expected_currency_unit": "rupees",
+        "expected_rupees": 750.00,
+        "actual_rupees_without_fix": 75000.00
+      }
+    }
+  ]
+}

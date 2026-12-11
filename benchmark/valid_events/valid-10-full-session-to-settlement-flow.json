@@ -1,0 +1,52 @@
+{
+  "case_id": "valid-10-full-session-to-settlement-flow",
+  "title": "End-to-end aligned charging -> billing -> settlement flow",
+  "is_corrupted": false,
+  "expected_category": null,
+  "repo_ref": "main",
+  "events": [
+    {
+      "topic": "energy.consumed",
+      "schema": "EnergyConsumedEvent",
+      "producer_service": "charging-service",
+      "consumer_service": "billing-service",
+      "payload": {
+        "stationId": "STN-210",
+        "sessionId": "SESS-V10",
+        "energy": 15.0,
+        "unit": "kWh",
+        "timestamp": "2026-12-11T11:50:00Z"
+      },
+      "consumer_assumptions": {
+        "expected_energy_unit": "kWh",
+        "tariff_per_kwh": 0.30,
+        "expected_total_cost": 4.50
+      }
+    },
+    {
+      "topic": "payment.captured",
+      "schema": "PaymentCapturedEvent",
+      "producer_service": "billing-service",
+      "consumer_service": "settlement-service",
+      "payload": {
+        "eventId": "evt-cap-PAY-V10",
+        "paymentId": "PAY-V10",
+        "sessionId": "SESS-V10",
+        "stationId": "STN-210",
+        "amount": 450,
+        "currencyUnit": "paise",
+        "status": "CAPTURED",
+        "sequenceNumber": 1,
+        "capturedAt": "2026-12-11T11:51:00Z",
+        "timezone": "UTC"
+      },
+      "consumer_assumptions": {
+        "expected_currency_unit": "paise",
+        "expected_timezone": "UTC",
+        "target_state": "SETTLED",
+        "expected_prior_states": ["CAPTURED"],
+        "idempotency_guard_present": true
+      }
+    }
+  ]
+}

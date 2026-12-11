@@ -122,9 +122,10 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done (with date and commit hash).
 
 ## PHASE 3: RESEARCH EVALUATION
 
-- [ ] **S19** Benchmark: publish valid and semantically corrupted event streams across all
+- [x] **S19** Benchmark: publish valid and semantically corrupted event streams across all
   categories plus ground-truth labels; `benchmark_runner.py`.
   - **CHECK:** benchmark dataset and ground-truth labels load cleanly and `benchmark_runner.py` executes.
+  - **STATUS:** Done on `2026-12-11` | Commit: see `git log -1` for `[S19]`.
 
 - [ ] **S20** Run four configs: A JSON Schema only; B deterministic rules; C hybrid
   RAG + LLM; D graph-RAG + rules + test verification.

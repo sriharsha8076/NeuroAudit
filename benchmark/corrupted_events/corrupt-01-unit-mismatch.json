@@ -1,0 +1,28 @@
+{
+  "case_id": "corrupt-01-unit-mismatch",
+  "title": "Energy unit mismatch (Wh emitted vs kWh assumed)",
+  "is_corrupted": true,
+  "expected_category": "UNIT_MISMATCH",
+  "repo_ref": "bug/unit-mismatch",
+  "events": [
+    {
+      "topic": "energy.consumed",
+      "schema": "EnergyConsumedEvent",
+      "producer_service": "charging-service",
+      "consumer_service": "billing-service",
+      "payload": {
+        "stationId": "STN-101",
+        "sessionId": "SESS-C01",
+        "energy": 25000,
+        "unit": "Wh",
+        "timestamp": "2026-12-11T10:00:00Z"
+      },
+      "consumer_assumptions": {
+        "expected_energy_unit": "kWh",
+        "tariff_per_kwh": 0.30,
+        "expected_total_cost": 7.50,
+        "actual_cost_without_fix": 7500.00
+      }
+    }
+  ]
+}

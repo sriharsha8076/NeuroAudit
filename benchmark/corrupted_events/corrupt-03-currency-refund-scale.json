@@ -1,0 +1,53 @@
+{
+  "case_id": "corrupt-03-currency-refund-scale",
+  "title": "Currency subunit mismatch on payment.refund.requested (paise vs rupees)",
+  "is_corrupted": true,
+  "expected_category": "CURRENCY_MISMATCH",
+  "repo_ref": "bug/currency-mismatch",
+  "events": [
+    {
+      "topic": "payment.captured",
+      "schema": "PaymentCapturedEvent",
+      "producer_service": "billing-service",
+      "consumer_service": "settlement-service",
+      "payload": {
+        "eventId": "evt-cap-PAY-C03",
+        "paymentId": "PAY-C03",
+        "sessionId": "SESS-C03",
+        "stationId": "STN-103",
+        "amount": 50000,
+        "currencyUnit": "paise",
+        "status": "CAPTURED",
+        "sequenceNumber": 1,
+        "capturedAt": "2026-12-11T10:10:00Z",
+        "timezone": "UTC"
+      },
+      "consumer_assumptions": {
+        "expected_currency_unit": "rupees"
+      }
+    },
+    {
+      "topic": "payment.refund.requested",
+      "schema": "PaymentRefundRequestedEvent",
+      "producer_service": "billing-service",
+      "consumer_service": "settlement-service",
+      "payload": {
+        "eventId": "evt-ref-REF-C03",
+        "refundId": "REF-C03",
+        "paymentId": "PAY-C03",
+        "sessionId": "SESS-C03",
+        "refundAmount": 25000,
+        "currencyUnit": "paise",
+        "status": "REFUND_REQUESTED",
+        "sequenceNumber": 2,
+        "requestedAt": "2026-12-11T10:12:00Z",
+        "timezone": "UTC"
+      },
+      "consumer_assumptions": {
+        "expected_currency_unit": "rupees",
+        "expected_rupees": 250.00,
+        "actual_rupees_without_fix": 25000.00
+      }
+    }
+  ]
+}

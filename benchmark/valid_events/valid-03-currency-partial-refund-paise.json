@@ -1,0 +1,51 @@
+{
+  "case_id": "valid-03-currency-partial-refund-paise",
+  "title": "Aligned paise currency unit on partial payment.refund.requested",
+  "is_corrupted": false,
+  "expected_category": null,
+  "repo_ref": "main",
+  "events": [
+    {
+      "topic": "payment.captured",
+      "schema": "PaymentCapturedEvent",
+      "producer_service": "billing-service",
+      "consumer_service": "settlement-service",
+      "payload": {
+        "eventId": "evt-cap-PAY-V03",
+        "paymentId": "PAY-V03",
+        "sessionId": "SESS-V03",
+        "stationId": "STN-203",
+        "amount": 50000,
+        "currencyUnit": "paise",
+        "status": "CAPTURED",
+        "sequenceNumber": 1,
+        "capturedAt": "2026-12-11T11:10:00Z",
+        "timezone": "UTC"
+      },
+      "consumer_assumptions": {
+        "expected_currency_unit": "paise"
+      }
+    },
+    {
+      "topic": "payment.refund.requested",
+      "schema": "PaymentRefundRequestedEvent",
+      "producer_service": "billing-service",
+      "consumer_service": "settlement-service",
+      "payload": {
+        "eventId": "evt-ref-REF-V03",
+        "refundId": "REF-V03",
+        "paymentId": "PAY-V03",
+        "sessionId": "SESS-V03",
+        "refundAmount": 25000,
+        "currencyUnit": "paise",
+        "status": "REFUND_REQUESTED",
+        "sequenceNumber": 2,
+        "requestedAt": "2026-12-11T11:11:00Z",
+        "timezone": "UTC"
+      },
+      "consumer_assumptions": {
+        "expected_currency_unit": "paise"
+      }
+    }
+  ]
+}

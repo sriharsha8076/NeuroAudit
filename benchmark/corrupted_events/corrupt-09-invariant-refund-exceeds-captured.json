@@ -1,0 +1,48 @@
+{
+  "case_id": "corrupt-09-invariant-refund-exceeds-captured",
+  "title": "Single refund exceeds captured amount (150000 > 100000 paise)",
+  "is_corrupted": true,
+  "expected_category": "INVARIANT_VIOLATION",
+  "repo_ref": "bug/business-invariant",
+  "events": [
+    {
+      "topic": "payment.captured",
+      "schema": "PaymentCapturedEvent",
+      "producer_service": "billing-service",
+      "consumer_service": "settlement-service",
+      "payload": {
+        "eventId": "evt-cap-PAY-C09",
+        "paymentId": "PAY-C09",
+        "sessionId": "SESS-C09",
+        "stationId": "STN-109",
+        "amount": 100000,
+        "currencyUnit": "paise",
+        "status": "CAPTURED",
+        "sequenceNumber": 1,
+        "capturedAt": "2026-12-11T10:40:00Z",
+        "timezone": "UTC"
+      }
+    },
+    {
+      "topic": "payment.refund.requested",
+      "schema": "PaymentRefundRequestedEvent",
+      "producer_service": "billing-service",
+      "consumer_service": "settlement-service",
+      "payload": {
+        "eventId": "evt-ref-REF-C09",
+        "refundId": "REF-C09",
+        "paymentId": "PAY-C09",
+        "sessionId": "SESS-C09",
+        "refundAmount": 150000,
+        "currencyUnit": "paise",
+        "status": "REFUND_REQUESTED",
+        "sequenceNumber": 2,
+        "requestedAt": "2026-12-11T10:41:00Z",
+        "timezone": "UTC"
+      },
+      "consumer_assumptions": {
+        "invariant_guard_present": false
+      }
+    }
+  ]
+}

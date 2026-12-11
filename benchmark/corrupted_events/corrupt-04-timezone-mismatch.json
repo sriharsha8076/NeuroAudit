@@ -1,0 +1,31 @@
+{
+  "case_id": "corrupt-04-timezone-mismatch",
+  "title": "Timestamp timezone mismatch (IST emitted vs UTC interpreted)",
+  "is_corrupted": true,
+  "expected_category": "TIMEZONE_MISMATCH",
+  "repo_ref": "bug/timezone-mismatch",
+  "events": [
+    {
+      "topic": "payment.captured",
+      "schema": "PaymentCapturedEvent",
+      "producer_service": "billing-service",
+      "consumer_service": "settlement-service",
+      "payload": {
+        "eventId": "evt-cap-PAY-C04",
+        "paymentId": "PAY-C04",
+        "sessionId": "SESS-C04",
+        "stationId": "STN-104",
+        "amount": 25000,
+        "currencyUnit": "paise",
+        "status": "CAPTURED",
+        "sequenceNumber": 1,
+        "capturedAt": "2026-12-11T15:30:00",
+        "timezone": "IST"
+      },
+      "consumer_assumptions": {
+        "expected_timezone": "UTC",
+        "offset_shift_minutes": 330
+      }
+    }
+  ]
+}

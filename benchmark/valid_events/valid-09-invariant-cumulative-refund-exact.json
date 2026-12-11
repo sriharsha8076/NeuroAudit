@@ -1,0 +1,69 @@
+{
+  "case_id": "valid-09-invariant-cumulative-refund-exact",
+  "title": "Cumulative split refunds exactly equal captured amount (40000 + 60000 == 100000 paise)",
+  "is_corrupted": false,
+  "expected_category": null,
+  "repo_ref": "main",
+  "events": [
+    {
+      "topic": "payment.captured",
+      "schema": "PaymentCapturedEvent",
+      "producer_service": "billing-service",
+      "consumer_service": "settlement-service",
+      "payload": {
+        "eventId": "evt-cap-PAY-V09",
+        "paymentId": "PAY-V09",
+        "sessionId": "SESS-V09",
+        "stationId": "STN-209",
+        "amount": 100000,
+        "currencyUnit": "paise",
+        "status": "CAPTURED",
+        "sequenceNumber": 1,
+        "capturedAt": "2026-12-11T11:40:00Z",
+        "timezone": "UTC"
+      }
+    },
+    {
+      "topic": "payment.refund.requested",
+      "schema": "PaymentRefundRequestedEvent",
+      "producer_service": "billing-service",
+      "consumer_service": "settlement-service",
+      "payload": {
+        "eventId": "evt-ref-REF-V09A",
+        "refundId": "REF-V09A",
+        "paymentId": "PAY-V09",
+        "sessionId": "SESS-V09",
+        "refundAmount": 40000,
+        "currencyUnit": "paise",
+        "status": "REFUND_REQUESTED",
+        "sequenceNumber": 2,
+        "requestedAt": "2026-12-11T11:41:00Z",
+        "timezone": "UTC"
+      },
+      "consumer_assumptions": {
+        "invariant_guard_present": true
+      }
+    },
+    {
+      "topic": "payment.refund.requested",
+      "schema": "PaymentRefundRequestedEvent",
+      "producer_service": "billing-service",
+      "consumer_service": "settlement-service",
+      "payload": {
+        "eventId": "evt-ref-REF-V09B",
+        "refundId": "REF-V09B",
+        "paymentId": "PAY-V09",
+        "sessionId": "SESS-V09",
+        "refundAmount": 60000,
+        "currencyUnit": "paise",
+        "status": "REFUND_REQUESTED",
+        "sequenceNumber": 3,
+        "requestedAt": "2026-12-11T11:42:00Z",
+        "timezone": "UTC"
+      },
+      "consumer_assumptions": {
+        "invariant_guard_present": true
+      }
+    }
+  ]
+}

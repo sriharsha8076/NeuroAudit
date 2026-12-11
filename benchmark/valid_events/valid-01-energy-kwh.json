@@ -1,0 +1,27 @@
+{
+  "case_id": "valid-01-energy-kwh",
+  "title": "Aligned kWh energy consumption event",
+  "is_corrupted": false,
+  "expected_category": null,
+  "repo_ref": "main",
+  "events": [
+    {
+      "topic": "energy.consumed",
+      "schema": "EnergyConsumedEvent",
+      "producer_service": "charging-service",
+      "consumer_service": "billing-service",
+      "payload": {
+        "stationId": "STN-201",
+        "sessionId": "SESS-V01",
+        "energy": 25.0,
+        "unit": "kWh",
+        "timestamp": "2026-12-11T11:00:00Z"
+      },
+      "consumer_assumptions": {
+        "expected_energy_unit": "kWh",
+        "tariff_per_kwh": 0.30,
+        "expected_total_cost": 7.50
+      }
+    }
+  ]
+}

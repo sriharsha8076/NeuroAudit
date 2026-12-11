@@ -1,0 +1,30 @@
+{
+  "case_id": "valid-02-currency-paise-capture",
+  "title": "Aligned paise currency unit on payment.captured",
+  "is_corrupted": false,
+  "expected_category": null,
+  "repo_ref": "main",
+  "events": [
+    {
+      "topic": "payment.captured",
+      "schema": "PaymentCapturedEvent",
+      "producer_service": "billing-service",
+      "consumer_service": "settlement-service",
+      "payload": {
+        "eventId": "evt-cap-PAY-V02",
+        "paymentId": "PAY-V02",
+        "sessionId": "SESS-V02",
+        "stationId": "STN-202",
+        "amount": 75000,
+        "currencyUnit": "paise",
+        "status": "CAPTURED",
+        "sequenceNumber": 1,
+        "capturedAt": "2026-12-11T11:05:00Z",
+        "timezone": "UTC"
+      },
+      "consumer_assumptions": {
+        "expected_currency_unit": "paise"
+      }
+    }
+  ]
+}
