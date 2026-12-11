@@ -1,6 +1,7 @@
 """FastAPI entrypoint for the NeuroAudit AI Engine."""
 
 from functools import lru_cache
+from typing import Callable
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, status
 from pydantic import BaseModel, Field
@@ -9,7 +10,9 @@ from agents import (
     EvidenceBoundError,
     InvestigationAgent,
     LLMClient,
+    LangGraphInvestigationWorkflow,
     ValidatedDiagnosis,
+    WorkflowInvestigationResult,
     get_llm_client,
 )
 from config import Settings, get_settings
@@ -149,6 +152,14 @@ class InvestigateRequest(BaseModel):
     finding: CandidateFinding
 
 
+class WorkflowInvestigateRequest(BaseModel):
+    """Payload to execute the LangGraph workflow on a pre-indexed finding."""
+
+    project_id: str = Field(..., min_length=1)
+    finding: CandidateFinding
+    max_retries: int = Field(default=2, ge=0, le=5)
+
+
 class GenerateTestRequest(BaseModel):
     """Payload to generate a regression test for a CandidateFinding."""
 
@@ -172,6 +183,11 @@ def get_llm_dependency(settings: Settings = Depends(get_settings)) -> LLMClient:
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=str(exc),
         ) from exc
+
+
+def get_sandbox_runner_dependency() -> Callable[[list[str], int], tuple[int, str, str, bool]] | None:
+    """Return optional custom sandbox runner callback (defaults to Docker CLI runner)."""
+    return None
 
 
 @lru_cache(maxsize=1)
@@ -522,6 +538,65 @@ def investigate_finding_endpoint(
     try:
         return agent.investigate(request.finding, project_id=request.project_id)
     except EvidenceBoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+
+
+@app.post("/workflow/investigate-finding", response_model=WorkflowInvestigationResult)
+def workflow_investigate_finding_endpoint(
+    request: WorkflowInvestigateRequest,
+    retriever: HybridRetriever = Depends(get_hybrid_retriever),
+    llm_client: LLMClient = Depends(get_llm_dependency),
+    sandbox_runner: Callable[[list[str], int], tuple[int, str, str, bool]] | None = Depends(
+        get_sandbox_runner_dependency
+    ),
+) -> WorkflowInvestigationResult:
+    """Execute full LangGraph investigation workflow on a CandidateFinding."""
+    workflow = LangGraphInvestigationWorkflow(
+        retriever=retriever,
+        llm_client=llm_client,
+        max_retries=request.max_retries,
+        sandbox_runner=sandbox_runner,
+    )
+    try:
+        return workflow.run(project_id=request.project_id, finding=request.finding)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+
+
+@app.post("/workflow/investigate-zip", response_model=WorkflowInvestigationResult)
+async def workflow_investigate_zip_endpoint(
+    file: UploadFile = File(...),
+    project_id: str = Form("workflow-proj"),
+    max_retries: int = Form(2),
+    retriever: HybridRetriever = Depends(get_hybrid_retriever),
+    llm_client: LLMClient = Depends(get_llm_dependency),
+    sandbox_runner: Callable[[list[str], int], tuple[int, str, str, bool]] | None = Depends(
+        get_sandbox_runner_dependency
+    ),
+) -> WorkflowInvestigationResult:
+    """Execute full LangGraph 8-stage workflow on an uploaded repository ZIP."""
+    filename = file.filename or "upload.zip"
+    if not filename.lower().endswith(".zip"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Uploaded file must be a .zip archive",
+        )
+    payload = await file.read()
+    workflow = LangGraphInvestigationWorkflow(
+        retriever=retriever,
+        llm_client=llm_client,
+        max_retries=max(0, min(5, max_retries)),
+        sandbox_runner=sandbox_runner,
+    )
+    try:
+        return workflow.run(project_id=project_id, zip_bytes=payload)
+    except (IngestionError, ValueError) as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=str(exc),

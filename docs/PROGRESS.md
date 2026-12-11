@@ -110,9 +110,10 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done (with date and commit hash).
   - **CHECK:** retrieval pipeline tests verify reranking, query rewriting, and compression behavior.
   - **STATUS:** Done on `2026-12-11` | Commit: see `git log -1` for `[S16]`.
 
-- [ ] **S17** LangGraph investigation agent: detect -> rewrite -> retrieve -> expand graph
+- [x] **S17** LangGraph investigation agent: detect -> rewrite -> retrieve -> expand graph
   -> rerank -> diagnose -> generate test -> verify, with state, retries, and trace.
   - **CHECK:** agent executes end-to-end investigation workflow with recorded trace and retry handling.
+  - **STATUS:** Done on `2026-12-11` | Commit: see `git log -1` for `[S17]`.
 
 - [ ] **S18** Dashboard v2: service dependency graph, RAG retrieval trace, severity/risk
   overview, project health report endpoint + page.

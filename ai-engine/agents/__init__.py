@@ -1,4 +1,4 @@
-﻿"""LLM investigation agent package for evidence-grounded semantic diagnosis."""
+"""LLM investigation agent package for evidence-grounded semantic diagnosis and LangGraph orchestration."""
 
 from agents.citation_validator import (
     EvidenceBoundError,
@@ -8,12 +8,15 @@ from agents.citation_validator import (
 )
 from agents.gemini_client import GeminiLLMClient, LLMClient, get_llm_client
 from agents.investigator import InvestigationAgent
+from agents.langgraph_agent import LangGraphInvestigationWorkflow
 from agents.models import (
     CitationRef,
     ClaimWithCitation,
     DiagnosisOutput,
     SuggestedFix,
+    TraceStep,
     ValidatedDiagnosis,
+    WorkflowInvestigationResult,
 )
 from agents.prompt_guard import (
     InjectionScanResult,
@@ -31,8 +34,11 @@ __all__ = [
     "InjectionScanResult",
     "InvestigationAgent",
     "LLMClient",
+    "LangGraphInvestigationWorkflow",
     "SuggestedFix",
+    "TraceStep",
     "ValidatedDiagnosis",
+    "WorkflowInvestigationResult",
     "build_allowed_spans",
     "format_delimited_evidence",
     "get_llm_client",

@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 from pydantic import BaseModel, Field
+
+from detection.models import CandidateFinding
+from graph.models import GraphExpansionResult, ImpactAnalysisResponse
+from retrieval.models import CompressedContextItem, RouteDecision
+from test_generation.models import GeneratedRegressionTest, SandboxExecutionResult
 
 
 class CitationRef(BaseModel):
@@ -56,3 +61,35 @@ class ValidatedDiagnosis(BaseModel):
     rejected_claims: list[str] = Field(default_factory=list)
     injection_attempts_detected: int = 0
     retrieved_chunk_ids: list[str] = Field(default_factory=list)
+
+
+class TraceStep(BaseModel):
+    """Execution trace record emitted by each node in the LangGraph investigation workflow."""
+
+    step_number: int
+    node: str
+    attempt: int = 1
+    status: Literal["ok", "retry", "failed", "skipped"] = "ok"
+    summary: str
+    duration_ms: int = 0
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class WorkflowInvestigationResult(BaseModel):
+    """Complete output of the LangGraph 8-stage investigation and verification pipeline."""
+
+    project_id: str
+    finding: CandidateFinding
+    final_status: Literal["CANDIDATE", "SUSPECTED", "VERIFIED"]
+    rewritten_queries: list[str] = Field(default_factory=list)
+    route: RouteDecision | None = None
+    graph_expansion: GraphExpansionResult | None = None
+    impact_analysis: ImpactAnalysisResponse | None = None
+    reranked_chunk_ids: list[str] = Field(default_factory=list)
+    compressed_context: list[CompressedContextItem] = Field(default_factory=list)
+    diagnosis: ValidatedDiagnosis | None = None
+    generated_test: GeneratedRegressionTest | None = None
+    verification: SandboxExecutionResult | None = None
+    retries_used: int = 0
+    trace: list[TraceStep] = Field(default_factory=list)
+    errors: list[str] = Field(default_factory=list)
