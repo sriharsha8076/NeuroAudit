@@ -6,19 +6,23 @@
   - `S02` (`be4ae99`, `ab67bfb`) — `demo/chargesphere/` (`charging-service`, `billing-service`, Kafka `energy.consumed` flow, `cost = kWh x tariff`, unit & `@EmbeddedKafka` tests, Docker Compose E2E verified for `25 kWh` -> `7.50 USD`).
   - `S03` (`abd2a9c` on `bug/unit-mismatch`, `fda819b` on `main`) — Injected `Wh`/`kWh` semantic mismatch on `bug/unit-mismatch` (`25000` `"Wh"` -> `7500.00 USD` with no exception, proved via `UnitMismatchBugProofTest` and live Compose E2E).
   - `S04` (`d963587`) — `ai-engine/` FastAPI skeleton, safe ZIP/GitHub ingestion with secret/build-folder exclusion & redaction, and multi-format parsers (`tree-sitter-java`, `defusedxml` `pom.xml`, YAML, JSON/JSON Schema, OpenAPI, SQL DDL, Markdown).
-  - `S05` (`[S05]` commit) — `ai-engine/project_intelligence/` extracting evidence-grounded `ProjectModel` JSON (`services`, `endpoints`, `events`, `kafka_producers`, `kafka_consumers`, `event_links`, `database_tables`, `api_calls`, `business_rules`) plus `/project-model/zip` and `/project-model/github` FastAPI endpoints.
+  - `S05` (`352255f`) — `ai-engine/project_intelligence/` extracting evidence-grounded `ProjectModel` JSON and `/project-model/{zip,github}` endpoints.
+  - `S06` (`[S06]` commit) — `ai-engine/semantic_rules/unit_rules.py` and `ai-engine/detection/` (`detect_unit_mismatches`, `run_deterministic_detection`, `/detect/{project-model,zip,github}` endpoints) producing `CANDIDATE` findings with line-level evidence on `bug/unit-mismatch` and staying silent on `main`.
 - **Current Phase:** Phase 1 (MVP)
 - **Active Branch:** `main` (`bug/unit-mismatch` pushed on `origin` for buggy ChargeSphere target)
 - **Remote:** `origin` -> `https://github.com/sriharsha8076/NeuroAudit.git`
 
 ## Exact Next Action
-Execute **Step S06**:
-- Build **Deterministic unit-mismatch detector** in `ai-engine/detection/` (and `ai-engine/semantic_rules/`):
-  - Compare producer-declared/emitted unit vs consumer-assumed unit across `ProjectModel.event_links`.
-  - Output `CANDIDATE` finding `{category, severity, services, event, field, evidence[]}` with line-level evidence from both sides.
-- **Acceptance check:** Fires on `bug/unit-mismatch` (`Wh` vs `kWh`) and stays silent on `main` (`kWh` vs `kWh`), with unit tests for both.
+Execute **Step S07**:
+- Build **RAG indexing and hybrid retrieval** in `ai-engine/embeddings/` and `ai-engine/retrieval/`:
+  - Chunking (code by method/class, config by key block).
+  - BGE-M3 embeddings (`BAAI/bge-m3`, with clean abstraction/testable embedder + real/local verification).
+  - Qdrant storage with strict per-project namespace/payload filter isolation.
+  - BM25 (`rank_bm25`) lexical index + Reciprocal Rank Fusion (RRF) hybrid retrieval.
+  - Metadata filters (`service`, `file`, `event`, `field`).
+- **Acceptance check:** Query `"energy consumer implementation"` returns `billing-service` listener code (`EnergyConsumedListener`) in the top 3; project isolation test passes.
 
-## How to Run (Current State — S05 Done)
+## How to Run (Current State — S06 Done)
 - Run AI Engine tests (from `ai-engine/`):
   ```powershell
   .\.venv\Scripts\python.exe -m pytest
@@ -33,12 +37,12 @@ Execute **Step S06**:
   ```
 
 ## Environment Variables Needed
-See [`.env.example`](../.env.example). `ai-engine` reads `AI_ENGINE_HOST`, `AI_ENGINE_PORT`, `GEMINI_API_KEY`, `QDRANT_*`, `NEO4J_*`, `MAX_*` from environment or `.env`, and works with defaults for local ingestion, parsing, and Project Intelligence tests.
+See [`.env.example`](../.env.example). `ai-engine` reads `AI_ENGINE_HOST`, `AI_ENGINE_PORT`, `GEMINI_API_KEY`, `QDRANT_*`, `NEO4J_*`, `MAX_*` from environment or `.env`.
 
 ## Known Issues / Host Toolchain Notes
-- Python `3.13.9` (`C:\Users\Harsha\anaconda3\python.exe`) powers the isolated virtual environment at `ai-engine\.venv\` (git-ignored). Recreate with `python -m venv ai-engine\.venv` + `pip install -r ai-engine\requirements.txt`.
+- Python `3.13.9` (`C:\Users\Harsha\anaconda3\python.exe`) powers the isolated virtual environment at `ai-engine\.venv\` (git-ignored).
 - If Docker Desktop is not already running on Windows before invoking `docker compose` from a subshell, run `docker desktop start` in the **same** PowerShell command session before `docker compose ...`.
 - `mvn` is not on global PATH; use `demo/chargesphere/mvnw.cmd` (`./mvnw` on Linux/macOS).
 
 ## Last Passing Check Command
-- `.\.venv\Scripts\python.exe -m pytest` in `ai-engine/` (`15 passed in 4.42s`): confirms ChargeSphere `ProjectModel` lists `charging-service` (`:8081`) and `billing-service` (`:8082`), `energy.consumed` producer->consumer link, `energy` unit `kWh`/`kWh` on `main`, and `Wh`/`kWh` on `bug/unit-mismatch` via `/project-model/zip`.
+- `.\.venv\Scripts\python.exe -m pytest` in `ai-engine/` (`18 passed in 5.89s`): verifies `UNIT_MISMATCH` (`CANDIDATE`, `CRITICAL`, `Wh` vs `kWh`, `1000.0x`, 14 evidence spans) fires on `bug/unit-mismatch` and produces `0` findings on `main`.

@@ -47,3 +47,9 @@
 - **Step:** S05
 - **Decision:** Exclude `src/test/` Java files when extracting production `ProjectModel` components (`services`, `endpoints`, `kafka_producers`, `kafka_consumers`), resolve `@Value` annotations on constructor parameters, and trace `@KafkaListener` calls into injected collaborating service classes (e.g. `BillingService`).
 - **Reason:** Test suites (such as `EnergyConsumedListenerTest`) instantiate test `KafkaTemplate` producers inside consumer services, which would create spurious producer->consumer self-links if included; meanwhile real Spring Boot services routinely inject `@Value` topics via constructors and delegate business logic (and unit assumptions) from `@KafkaListener` to `@Service` collaborators.
+
+## D9 — Require two-sided unit signals before firing deterministic UNIT_MISMATCH
+- **Date:** 2026-12-11
+- **Step:** S06
+- **Decision:** Only emit `UNIT_MISMATCH` (`CANDIDATE`) when both `producer_unit` and `consumer_unit` are explicitly observed on an `EventLinkInfo` shared field and differ (ignoring equivalent aliases like `INR`/`rupees`), assigning `CRITICAL` severity when the scale factor magnitude is `>= 100x` or domains are incompatible.
+- **Reason:** Requiring signals on both sides keeps false positives near zero on partially documented services, while magnitude-aware severity surfaces silent 100x–1000x billing/energy errors (e.g., `Wh` vs `kWh`) at `CRITICAL` priority.

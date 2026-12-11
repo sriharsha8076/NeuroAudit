@@ -4,6 +4,7 @@ from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, sta
 from pydantic import BaseModel, Field
 
 from config import Settings, get_settings
+from detection import DetectionResult, run_deterministic_detection
 from ingestion.ingestor import (
     IngestionError,
     IngestionInventory,
@@ -119,3 +120,30 @@ def project_model_from_github(
     """Clone a GitHub repository and extract its Project Intelligence model."""
     inventory = ingest_github_endpoint(request=request, settings=settings)
     return extract_project_model(inventory)
+
+
+@app.post("/detect/project-model", response_model=DetectionResult)
+def detect_from_project_model(model: ProjectModel) -> DetectionResult:
+    """Run deterministic semantic detectors on an extracted ProjectModel."""
+    return run_deterministic_detection(model)
+
+
+@app.post("/detect/zip", response_model=DetectionResult)
+async def detect_from_zip(
+    file: UploadFile = File(...),
+    project_id: str | None = Form(default=None),
+    settings: Settings = Depends(get_settings),
+) -> DetectionResult:
+    """Ingest a ZIP repository, build its ProjectModel, and detect semantic mismatches."""
+    model = await project_model_from_zip(file=file, project_id=project_id, settings=settings)
+    return run_deterministic_detection(model)
+
+
+@app.post("/detect/github", response_model=DetectionResult)
+def detect_from_github(
+    request: GitHubIngestRequest,
+    settings: Settings = Depends(get_settings),
+) -> DetectionResult:
+    """Clone a GitHub repository, build its ProjectModel, and detect semantic mismatches."""
+    model = project_model_from_github(request=request, settings=settings)
+    return run_deterministic_detection(model)

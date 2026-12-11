@@ -40,10 +40,11 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done (with date and commit hash).
   - **CHECK:** model for the demo lists both services, the topic, the producer -> consumer link, and the energy field with its unit on each side.
   - **STATUS:** Done on `2026-12-11` | Commit: see `git log -1` for `[S05]`.
 
-- [ ] **S06** Deterministic unit-mismatch detector: compare producer-declared/emitted unit
+- [x] **S06** Deterministic unit-mismatch detector: compare producer-declared/emitted unit
   vs consumer-assumed unit across the event link. Output CANDIDATE finding
   `{category, severity, services, event, field, evidence[]}`.
   - **CHECK:** fires on bug branch, silent on correct version (both unit tests).
+  - **STATUS:** Done on `2026-12-11` | Commit: see `git log -1` for `[S06]`.
 
 - [ ] **S07** RAG indexing: chunking (code by method/class, config by key block),
   BGE-M3 embeddings, Qdrant with per-project namespace, BM25 index, hybrid
