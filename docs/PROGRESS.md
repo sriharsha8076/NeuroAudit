@@ -26,11 +26,12 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done (with date and commit hash).
   - **CHECK:** end to end shows a wrong bill with no exception; keep a test proving it.
   - **STATUS:** Done on `2026-12-11` | Bug branch commit: `abd2a9c` (`origin/bug/unit-mismatch`); tracking commit on `main`: see `git log -1` for `[S03]`.
 
-- [ ] **S04** `ai-engine` skeleton (FastAPI, `/health`, config via env) + repository ingestion
+- [x] **S04** `ai-engine` skeleton (FastAPI, `/health`, config via env) + repository ingestion
   (ZIP and GitHub URL clone to a temp workspace, file filtering, secret and
   build-folder exclusion) + parsers (Java via tree-sitter or javaparser-like
   approach, JSON, YAML, `pom.xml`, OpenAPI, SQL, Markdown).
   - **CHECK:** pytest passes; ingesting `demo/chargesphere` returns file inventory with zero secrets leaked.
+  - **STATUS:** Done on `2026-12-11` | Commit: see `git log -1` for `[S04]`.
 
 - [ ] **S05** Project intelligence: detect services (from pom/modules), REST endpoints,
   Kafka producers/consumers (`KafkaTemplate`, `@KafkaListener`), event classes,

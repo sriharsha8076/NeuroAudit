@@ -35,3 +35,9 @@
 - **Step:** S03
 - **Decision:** Implement the `Wh` emission bug and `UnitMismatchBugProofTest` on dedicated branch `bug/unit-mismatch` (`abd2a9c`), keeping `main` as the clean `kWh` baseline version.
 - **Reason:** Keeping `main` purely `kWh` prevents synthetic runtime toggle branches in `ChargingEventProducer` from creating ambiguity during static AST/RAG extraction (`S05`) and ensures deterministic detectors/sandbox verification (`S06`, `S09`, `S12`) have unambiguous positive (`bug/unit-mismatch`) and negative (`main`) targets.
+
+## D7 — Tree-sitter Java AST, defusedxml POM parsing, and syntax-safe secret redaction tokens
+- **Date:** 2026-12-11
+- **Step:** S04
+- **Decision:** Parse Java sources with `tree-sitter` + `tree-sitter-java`, `pom.xml` with `defusedxml` (blocking XXE), YAML with `yaml.compose_all` for exact node line spans, and use alphanumeric `REDACTED_SECRET` / `REDACTED_TOKEN` replacement tokens during secret redaction.
+- **Reason:** `tree-sitter-java` yields exact 1-indexed line ranges for annotations, fields, comments, and method invocations needed by `S05` evidence grounding; `defusedxml` protects against XXE in untrusted repos; and bracketed or asterisked tokens like `[REDACTED]` or `***REDACTED***` break unquoted YAML parsing (flow sequences / aliases), whereas plain alphanumeric tokens preserve valid downstream YAML/config parsing.

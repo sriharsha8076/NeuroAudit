@@ -1,0 +1,50 @@
+"""Environment-backed configuration for the NeuroAudit AI Engine."""
+
+from functools import lru_cache
+from pathlib import Path
+import tempfile
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Runtime settings loaded from environment variables or .env."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_name: str = "NeuroAudit AI Engine"
+    app_version: str = "0.1.0"
+    ai_engine_host: str = Field(default="0.0.0.0", alias="AI_ENGINE_HOST")
+    ai_engine_port: int = Field(default=8000, alias="AI_ENGINE_PORT")
+
+    gemini_api_key: SecretStr = Field(default=SecretStr(""), alias="GEMINI_API_KEY")
+    gemini_model: str = Field(default="gemini-2.5-flash", alias="GEMINI_MODEL")
+
+    qdrant_host: str = Field(default="localhost", alias="QDRANT_HOST")
+    qdrant_port: int = Field(default=6333, alias="QDRANT_PORT")
+    neo4j_uri: str = Field(default="bolt://localhost:7687", alias="NEO4J_URI")
+
+    workspace_root: Path = Field(
+        default_factory=lambda: Path(tempfile.gettempdir()) / "neuroaudit_workspaces",
+        alias="AI_ENGINE_WORKSPACE_ROOT",
+    )
+    max_zip_bytes: int = Field(default=50 * 1024 * 1024, alias="MAX_ZIP_BYTES")
+    max_uncompressed_bytes: int = Field(
+        default=200 * 1024 * 1024, alias="MAX_UNCOMPRESSED_BYTES"
+    )
+    max_files: int = Field(default=5000, alias="MAX_INGEST_FILES")
+    max_file_bytes: int = Field(default=2 * 1024 * 1024, alias="MAX_FILE_BYTES")
+    git_clone_timeout_seconds: int = Field(
+        default=60, alias="GIT_CLONE_TIMEOUT_SECONDS"
+    )
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Return cached application settings."""
+    return Settings()
