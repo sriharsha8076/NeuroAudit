@@ -301,10 +301,23 @@ class LangGraphInvestigationWorkflow:
         if expansion.expansion_terms:
             g_hits, _ = self.retriever.search_with_graph(
                 pid,
-                " ".join([seed_q, *expansion.expansion_terms[:6]]),
-                top_k=6,
+                " ".join([seed_q, *expansion.expansion_terms[:8]]),
+                top_k=10,
             )
             for hit in g_hits:
+                cur = existing.get(hit.chunk.chunk_id)
+                if cur is None or hit.score > cur.score:
+                    existing[hit.chunk.chunk_id] = hit
+
+        # Pull targeted service implementation/rule chunks for every Neo4j-connected service.
+        for svc in expansion.matched_services[:4]:
+            svc_hits = self.retriever.search(
+                pid,
+                f"{svc} service handler {finding.topic} {finding.field} {finding.consumer_unit}",
+                top_k=3,
+                filters=RetrievalFilters(service=svc),
+            )
+            for hit in svc_hits:
                 cur = existing.get(hit.chunk.chunk_id)
                 if cur is None or hit.score > cur.score:
                     existing[hit.chunk.chunk_id] = hit
@@ -329,7 +342,7 @@ class LangGraphInvestigationWorkflow:
         return {
             "graph_expansion": expansion,
             "impact_analysis": impact,
-            "retrieved_chunks": merged[:16],
+            "retrieved_chunks": merged[:24],
             "trace": trace,
         }
 
@@ -349,7 +362,7 @@ class LangGraphInvestigationWorkflow:
         rerank_query = (
             f"{finding.title} {finding.field} {finding.producer_unit} {finding.consumer_unit} {' '.join(finding.services)}"
         )
-        reranked = self.retriever.reranker.rerank(rerank_query, candidates, top_k=8)
+        reranked = self.retriever.reranker.rerank(rerank_query, candidates, top_k=10)
         compressed, ratio = self.retriever.compressor.compress(
             reranked,
             rerank_query,
@@ -705,6 +718,16 @@ class LangGraphInvestigationWorkflow:
             graph_expansion=final_state.get("graph_expansion"),
             impact_analysis=final_state.get("impact_analysis"),
             reranked_chunk_ids=[h.chunk.chunk_id for h in final_state.get("reranked_chunks", [])],
+            retrieved_file_paths=list(
+                dict.fromkeys(
+                    h.chunk.file_path
+                    for h in (
+                        final_state.get("retrieved_chunks")
+                        or final_state.get("reranked_chunks")
+                        or []
+                    )
+                )
+            ),
             compressed_context=final_state.get("compressed_context", []),
             diagnosis=final_state.get("diagnosis"),
             generated_test=final_state.get("generated_test"),

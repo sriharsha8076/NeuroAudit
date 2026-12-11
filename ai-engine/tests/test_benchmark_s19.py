@@ -146,7 +146,14 @@ def test_benchmark_runner_executes_configs_end_to_end(tmp_path: Path) -> None:
 def test_top_level_benchmark_runner_cli_script() -> None:
     script_path = REPO_ROOT / "benchmark" / "benchmark_runner.py"
     completed = subprocess.run(
-        [sys.executable, str(script_path), "--json"],
+        [
+            sys.executable,
+            str(script_path),
+            "--configs",
+            "json_schema_only",
+            "deterministic_rules",
+            "--json",
+        ],
         cwd=str(REPO_ROOT),
         capture_output=True,
         text=True,

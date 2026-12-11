@@ -86,6 +86,7 @@ class WorkflowInvestigationResult(BaseModel):
     graph_expansion: GraphExpansionResult | None = None
     impact_analysis: ImpactAnalysisResponse | None = None
     reranked_chunk_ids: list[str] = Field(default_factory=list)
+    retrieved_file_paths: list[str] = Field(default_factory=list)
     compressed_context: list[CompressedContextItem] = Field(default_factory=list)
     diagnosis: ValidatedDiagnosis | None = None
     generated_test: GeneratedRegressionTest | None = None

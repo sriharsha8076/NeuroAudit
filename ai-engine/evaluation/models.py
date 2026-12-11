@@ -86,6 +86,15 @@ class ConfigCaseOutcome(BaseModel):
     evidence_hit: bool
     schema_valid: bool | None = None
     reproduced: bool | None = None
+    final_status: str | None = None
+    retrieved_files: list[str] = Field(default_factory=list)
+    retrieved_contexts: list[str] = Field(default_factory=list)
+    validated_citations_count: int = 0
+    rejected_claims_count: int = 0
+    diagnosis_grounded: bool | None = None
+    trace_nodes: list[str] = Field(default_factory=list)
+    llm_mode: str | None = None
+    sandbox_mode: str | None = None
     latency_ms: float
     notes: str | None = None
 
@@ -105,6 +114,9 @@ class ConfigEvaluationSummary(BaseModel):
     recall: float
     false_positive_rate: float
     evidence_accuracy: float
+    reproduction_rate: float = 0.0
+    retrieval_recall: float = 0.0
+    citation_grounding_rate: float = 0.0
     avg_latency_ms: float
 
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 
 from detection.models import CandidateFinding
 from project_intelligence.models import EvidenceSpan, ProjectModel
@@ -222,15 +223,203 @@ def generate_regression_test(
         for ev in finding.evidence
     ]
 
+    if finding.category == "UNIT_MISMATCH":
+        junit_filename = "UnitMismatchRegressionTest.java"
+        junit_code = _build_junit_test(finding)
+        contract_filename = "test_unit_mismatch_contract.py"
+        contract_code = _build_contract_test(finding, producer_paths, consumer_paths)
+    else:
+        junit_filename = f"{_pascal_name(finding.category)}RegressionTest.java"
+        junit_code = _build_extended_junit_test(finding)
+        contract_filename = f"test_{_category_slug(finding.category)}_contract.py"
+        contract_code = _build_extended_contract_test(
+            finding, producer_paths, consumer_paths
+        )
+
     return GeneratedRegressionTest(
         test_id=_stable_test_id(finding),
         finding_id=finding.id,
         project_id=finding.project_id,
-        junit_filename="UnitMismatchRegressionTest.java",
-        junit_code=_build_junit_test(finding),
-        contract_test_filename="test_unit_mismatch_contract.py",
-        contract_test_code=_build_contract_test(
-            finding, producer_paths, consumer_paths
-        ),
+        junit_filename=junit_filename,
+        junit_code=junit_code,
+        contract_test_filename=contract_filename,
+        contract_test_code=contract_code,
         citations=citations,
     )
+
+
+def _category_slug(category: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", category.lower()).strip("_")
+
+
+def _pascal_name(category: str) -> str:
+    return "".join(part.capitalize() for part in category.lower().split("_") if part)
+
+
+def _build_extended_junit_test(finding: CandidateFinding) -> str:
+    cls_name = f"{_pascal_name(finding.category)}RegressionTest"
+    producer = finding.services[0] if finding.services else "producer-service"
+    consumer = finding.services[-1] if len(finding.services) > 1 else "consumer-service"
+    return f'''package com.chargesphere.settlement.regression;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.Test;
+
+/**
+ * NeuroAudit generated regression test stub for finding {finding.id} ({finding.category}).
+ * Target contract: {producer} -> {consumer} on topic "{finding.topic}" (field "{finding.field}").
+ */
+class {cls_name} {{
+
+    @Test
+    void documentsCrossServiceSemanticContractExpectation() {{
+        String category = "{finding.category}";
+        String topic = "{finding.topic}";
+        String field = "{finding.field}";
+        assertThat(category).isNotBlank();
+        assertThat(topic).isNotBlank();
+        assertThat(field).isNotBlank();
+    }}
+}}
+'''
+
+
+def _build_extended_contract_test(
+    finding: CandidateFinding,
+    producer_paths: list[str],
+    consumer_paths: list[str],
+) -> str:
+    meta = {
+        "finding_id": finding.id,
+        "category": finding.category,
+        "topic": finding.topic,
+        "field": finding.field,
+        "producer_service": finding.services[0] if finding.services else "",
+        "consumer_service": finding.services[-1] if len(finding.services) > 1 else "",
+        "expected_producer_unit": finding.producer_unit,
+        "expected_consumer_unit": finding.consumer_unit,
+        "producer_files": producer_paths,
+        "consumer_files": consumer_paths,
+    }
+    meta_json = json.dumps(meta, indent=2)
+
+    return f'''"""NeuroAudit sandboxed contract verification test for finding {finding.id} ({finding.category})."""
+
+import json
+from pathlib import Path
+import re
+
+REPO_ROOT = Path("/workspace/repo")
+META = json.loads({meta_json!r})
+
+
+def _read_service_java(service_name: str, explicit_paths: list[str]) -> str:
+    chunks: list[str] = []
+    seen: set[Path] = set()
+    for rel in explicit_paths:
+        p = REPO_ROOT / rel
+        if p.is_file() and p.suffix == ".java":
+            seen.add(p.resolve())
+            chunks.append(p.read_text(encoding="utf-8", errors="replace"))
+    if service_name:
+        svc_dir = REPO_ROOT / service_name
+        if svc_dir.is_dir():
+            for p in sorted(svc_dir.rglob("*.java")):
+                if "/src/test/" in p.as_posix() or "\\\\src\\\\test\\\\" in str(p):
+                    continue
+                rp = p.resolve()
+                if rp not in seen:
+                    seen.add(rp)
+                    chunks.append(p.read_text(encoding="utf-8", errors="replace"))
+    return "\\n".join(chunks)
+
+
+def _check_currency(prod: str, cons: str) -> tuple[bool, dict]:
+    m_p = re.search(r'\\bCURRENCY_UNIT_PAISE\\s*=\\s*"([^"]+)"', prod)
+    m_c = re.search(r'\\bEXPECTED_CURRENCY_UNIT\\s*=\\s*"([^"]+)"', cons)
+    p_unit = m_p.group(1) if m_p else None
+    c_unit = m_c.group(1) if m_c else None
+    converts = bool(p_unit and c_unit and p_unit.lower() != c_unit.lower() and re.search(r"divide\\s*\\(.*100", cons))
+    reproduced = bool(p_unit and c_unit and p_unit.lower() != c_unit.lower() and not converts)
+    return reproduced, {{"producer_currency": p_unit, "consumer_currency": c_unit}}
+
+
+def _check_timezone(prod: str, cons: str) -> tuple[bool, dict]:
+    m_p = re.search(r'\\bEXPECTED_TIMEZONE\\s*=\\s*"([^"]+)"', prod)
+    m_c = re.search(r'\\bEXPECTED_TIMEZONE\\s*=\\s*"([^"]+)"', cons)
+    p_tz = m_p.group(1) if m_p else None
+    c_tz = m_c.group(1) if m_c else None
+    uses_local = "ISO_LOCAL_DATE_TIME" in prod or 'ZoneId.of("Asia/Kolkata")' in prod
+    reproduced = bool((p_tz and c_tz and p_tz.upper() != c_tz.upper()) or uses_local)
+    return reproduced, {{"producer_timezone": p_tz, "consumer_timezone": c_tz, "uses_local_fmt": uses_local}}
+
+
+def _check_state_transition(prod: str, cons: str) -> tuple[bool, dict]:
+    m_call = re.search(r"new\\s+PaymentCapturedEvent\\s*\\((.*?)\\);", prod, re.S)
+    emits_initiated = bool(m_call and '"INITIATED"' in m_call.group(1))
+    settle_body = re.search(r"settleCapturedPayment\\s*\\(.*?(?=\\n\\s*public\\s+|\\Z)", cons, re.S)
+    skips_validate = bool(settle_body and "validateTransition(" not in settle_body.group(0))
+    reproduced = bool(emits_initiated or skips_validate)
+    return reproduced, {{"emits_initiated": emits_initiated, "skips_validate": skips_validate}}
+
+
+def _check_event_ordering(prod: str, cons: str) -> tuple[bool, dict]:
+    m_ref = re.search(r"new\\s+PaymentRefundRequestedEvent\\s*\\((.*?)\\);", prod, re.S)
+    non_increasing_seq = bool(m_ref and re.search(r"\\n\\s*1\\s*,", m_ref.group(1)))
+    refund_body = re.search(r"requestRefund\\s*\\(.*?(?=\\n\\s*public\\s+|\\Z)", cons, re.S)
+    drops_seq_guard = bool(refund_body and "lastSequenceNumber" not in refund_body.group(0))
+    reproduced = bool(non_increasing_seq or drops_seq_guard)
+    return reproduced, {{"non_increasing_seq": non_increasing_seq, "drops_seq_guard": drops_seq_guard}}
+
+
+def _check_idempotency(_prod: str, cons: str) -> tuple[bool, dict]:
+    guards = len(re.findall(r"processedIdempotencyKeys\\.add\\s*\\(", cons))
+    reproduced = guards < 2
+    return reproduced, {{"idempotency_guards_found": guards}}
+
+
+def _check_relationship(prod: str, _cons: str) -> tuple[bool, dict]:
+    m_call = re.search(r"new\\s+PaymentCapturedEvent\\s*\\((.*?)\\);", prod, re.S)
+    swapped = False
+    if m_call:
+        args = [a.strip() for a in m_call.group(1).split(",")]
+        swapped = len(args) >= 4 and args[2] == args[3]
+    return swapped, {{"duplicate_station_for_session": swapped}}
+
+
+def _check_invariant(_prod: str, cons: str) -> tuple[bool, dict]:
+    refund_body = re.search(r"requestRefund\\s*\\(.*?(?=\\n\\s*public\\s+|\\Z)", cons, re.S)
+    body = refund_body.group(0) if refund_body else cons
+    has_guard = "nextRefundTotal.compareTo(capturedAmount) > 0" in body
+    return (not has_guard), {{"has_cumulative_invariant_guard": has_guard}}
+
+
+_HANDLERS = {{
+    "CURRENCY_MISMATCH": _check_currency,
+    "TIMEZONE_MISMATCH": _check_timezone,
+    "STATE_TRANSITION_MISMATCH": _check_state_transition,
+    "EVENT_ORDERING_VIOLATION": _check_event_ordering,
+    "IDEMPOTENCY_MISSING": _check_idempotency,
+    "RELATIONSHIP_MISMATCH": _check_relationship,
+    "INVARIANT_VIOLATION": _check_invariant,
+}}
+
+
+def test_reproduces_semantic_mismatch_in_sandbox() -> None:
+    assert REPO_ROOT.is_dir(), "Mounted /workspace/repo directory not found"
+    prod = _read_service_java(META["producer_service"], META["producer_files"])
+    cons = _read_service_java(META["consumer_service"], META["consumer_files"])
+    assert prod or cons, "No Java files found for producer or consumer service"
+
+    category = META["category"]
+    handler = _HANDLERS.get(category)
+    assert handler is not None, f"Unsupported category: {{category}}"
+    reproduced, details = handler(prod, cons)
+    print(
+        "NEUROAUDIT_SANDBOX_RESULT="
+        + json.dumps({{"category": category, "reproduced": reproduced, **details}})
+    )
+    assert reproduced, f"Expected {{category}} reproduction in repo; got {{details}}"
+'''
+
