@@ -5,8 +5,15 @@ from functools import lru_cache
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, status
 from pydantic import BaseModel, Field
 
+from agents import (
+    EvidenceBoundError,
+    InvestigationAgent,
+    LLMClient,
+    ValidatedDiagnosis,
+    get_llm_client,
+)
 from config import Settings, get_settings
-from detection import DetectionResult, run_deterministic_detection
+from detection import CandidateFinding, DetectionResult, run_deterministic_detection
 from ingestion.ingestor import (
     IngestionError,
     IngestionInventory,
@@ -54,6 +61,24 @@ class RagQueryRequest(BaseModel):
     query: str = Field(..., min_length=1)
     top_k: int = Field(default=5, ge=1, le=50)
     filters: RetrievalFilters | None = None
+
+
+class InvestigateRequest(BaseModel):
+    """Payload to investigate a deterministic CANDIDATE finding with Gemini + RAG."""
+
+    project_id: str = Field(..., min_length=1)
+    finding: CandidateFinding
+
+
+def get_llm_dependency(settings: Settings = Depends(get_settings)) -> LLMClient:
+    """Resolve configured Gemini client or raise HTTP 503 if API key is missing."""
+    try:
+        return get_llm_client(settings)
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
 
 
 @lru_cache(maxsize=1)
@@ -235,3 +260,20 @@ def rag_query_endpoint(
         filters=request.filters or RetrievalFilters(),
         results=results,
     )
+
+
+@app.post("/investigate", response_model=ValidatedDiagnosis)
+def investigate_finding_endpoint(
+    request: InvestigateRequest,
+    retriever: HybridRetriever = Depends(get_hybrid_retriever),
+    llm_client: LLMClient = Depends(get_llm_dependency),
+) -> ValidatedDiagnosis:
+    """Investigate a finding via query rewrite -> hybrid RAG -> Gemini -> citation guard."""
+    agent = InvestigationAgent(retriever=retriever, llm_client=llm_client)
+    try:
+        return agent.investigate(request.finding, project_id=request.project_id)
+    except EvidenceBoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc

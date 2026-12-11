@@ -59,3 +59,9 @@
 - **Step:** S07
 - **Decision:** Implement `BgeM3Embedder` (`BAAI/bge-m3`, 1024-dim) with lazy `FlagEmbedding`/`sentence-transformers` loading alongside a deterministic 1024-dim `LocalSemanticEmbedder` (controlled via `EMBEDDING_BACKEND`), and isolate Qdrant using per-project collections (`neuroaudit_<project>_<hash>`) combined with mandatory `project_id` payload filters.
 - **Reason:** Keeps CI and unit tests fast and offline-safe without pulling multi-GB weights on every run while keeping the real `qdrant-client` + `rank_bm25` + RRF pipeline and `BAAI/bge-m3` production interface intact, and provides defense-in-depth multi-tenant isolation across Qdrant collections and payload filters.
+
+## D11 — Structured Gemini JSON output with dual-layer prompt-injection guard and strict citation validation
+- **Date:** 2026-12-11
+- **Step:** S08
+- **Decision:** Use the official `google-genai` SDK with Pydantic `DiagnosisOutput` schema enforcement, delimit all repository context inside `<<<UNTRUSTED_EVIDENCE_DATA>>>` after escaping/neutralizing injection directives (`prompt_guard.py`), and enforce strict span containment (`ev_start <= citation.line_start <= citation.line_end <= ev_end`) against retrieved chunks and finding evidence (`citation_validator.py`).
+- **Reason:** Combining input sanitization + explicit delimiter isolation with deterministic post-LLM schema and line-span verification prevents untrusted repository comments from hijacking diagnoses and ensures uncited or hallucinated file/line claims are rejected before surfacing results.

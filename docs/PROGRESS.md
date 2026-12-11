@@ -52,11 +52,12 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done (with date and commit hash).
   - **CHECK:** query `"energy consumer implementation"` returns `billing-service` listener code in the top 3; project isolation test passes.
   - **STATUS:** Done on `2026-12-11` | Commit: see `git log -1` for `[S07]`.
 
-- [ ] **S08** LLM investigation (Gemini): query rewriting from finding -> retrieval ->
+- [x] **S08** LLM investigation (Gemini): query rewriting from finding -> retrieval ->
   structured JSON diagnosis (`what`, `origin`, `impact`, `why`, `fix`, `confidence`)
   with claim-level citations (file + lines) validated against retrieved
   evidence; prompt-injection guard; reject uncited claims.
   - **CHECK:** schema-valid diagnosis for the demo bug; injected malicious comment in a test repo does not change output; unit tests with mocked LLM pass.
+  - **STATUS:** Done on `2026-12-11` | Commit: see `git log -1` for `[S08]`.
 
 - [ ] **S09** Test generation + sandbox: generate a regression test (JUnit for the Java
   consumer, or pytest contract test) reproducing the Wh/kWh issue; run inside
