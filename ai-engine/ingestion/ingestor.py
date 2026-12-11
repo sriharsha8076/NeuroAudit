@@ -50,6 +50,7 @@ class IngestedFileEntry(BaseModel):
     sha256: str
     redactions_applied: int = 0
     parsed: ParsedDocument
+    content: str | None = Field(default=None, exclude=True)
 
 
 class IngestionInventory(BaseModel):
@@ -198,6 +199,7 @@ def ingest_directory(
                     sha256=hashlib.sha256(raw_bytes).hexdigest(),
                     redactions_applied=file_redactions,
                     parsed=parsed,
+                    content=redacted_text,
                 )
             )
 

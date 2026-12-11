@@ -1,5 +1,7 @@
 """FastAPI entrypoint for the NeuroAudit AI Engine."""
 
+from functools import lru_cache
+
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, status
 from pydantic import BaseModel, Field
 
@@ -12,6 +14,7 @@ from ingestion.ingestor import (
     ingest_zip_bytes,
 )
 from project_intelligence import ProjectModel, extract_project_model
+from retrieval import HybridRetriever, RagQueryResponse, RetrievalFilters
 
 app = FastAPI(
     title="NeuroAudit AI Engine",
@@ -34,6 +37,29 @@ class GitHubIngestRequest(BaseModel):
     repo_url: str = Field(..., min_length=1)
     branch: str | None = None
     project_id: str | None = None
+
+
+class RagIndexResponse(BaseModel):
+    """Summary returned after indexing a project into Qdrant and BM25."""
+
+    project_id: str
+    chunks_indexed: int
+    services: list[str]
+
+
+class RagQueryRequest(BaseModel):
+    """Query payload for hybrid RRF RAG search."""
+
+    project_id: str = Field(..., min_length=1)
+    query: str = Field(..., min_length=1)
+    top_k: int = Field(default=5, ge=1, le=50)
+    filters: RetrievalFilters | None = None
+
+
+@lru_cache(maxsize=1)
+def get_hybrid_retriever() -> HybridRetriever:
+    """Return shared HybridRetriever instance configured from environment settings."""
+    return HybridRetriever(settings=get_settings())
 
 
 @app.get("/health", response_model=HealthResponse)
@@ -147,3 +173,65 @@ def detect_from_github(
     """Clone a GitHub repository, build its ProjectModel, and detect semantic mismatches."""
     model = project_model_from_github(request=request, settings=settings)
     return run_deterministic_detection(model)
+
+
+@app.post("/rag/index/zip", response_model=RagIndexResponse)
+async def rag_index_from_zip(
+    file: UploadFile = File(...),
+    project_id: str = Form(...),
+    settings: Settings = Depends(get_settings),
+    retriever: HybridRetriever = Depends(get_hybrid_retriever),
+) -> RagIndexResponse:
+    """Ingest a ZIP archive, extract ProjectModel, and index chunks per project."""
+    filename = file.filename or "upload.zip"
+    if not filename.lower().endswith(".zip"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Uploaded file must be a .zip archive",
+        )
+    payload = await file.read()
+    if len(payload) > settings.max_zip_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail=f"ZIP archive exceeds max allowed size of {settings.max_zip_bytes} bytes",
+        )
+    try:
+        inventory = ingest_zip_bytes(
+            payload,
+            source_name=filename,
+            project_id=project_id,
+            settings=settings,
+        )
+    except IngestionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+
+    model = extract_project_model(inventory)
+    chunks = retriever.index_project(project_id, inventory, project_model=model)
+    return RagIndexResponse(
+        project_id=project_id,
+        chunks_indexed=len(chunks),
+        services=[s.name for s in model.services],
+    )
+
+
+@app.post("/rag/query", response_model=RagQueryResponse)
+def rag_query_endpoint(
+    request: RagQueryRequest,
+    retriever: HybridRetriever = Depends(get_hybrid_retriever),
+) -> RagQueryResponse:
+    """Run hybrid Qdrant + BM25 RRF retrieval strictly scoped to project_id."""
+    results = retriever.search(
+        request.project_id,
+        request.query,
+        top_k=request.top_k,
+        filters=request.filters,
+    )
+    return RagQueryResponse(
+        project_id=request.project_id,
+        query=request.query,
+        filters=request.filters or RetrievalFilters(),
+        results=results,
+    )

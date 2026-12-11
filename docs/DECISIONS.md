@@ -53,3 +53,9 @@
 - **Step:** S06
 - **Decision:** Only emit `UNIT_MISMATCH` (`CANDIDATE`) when both `producer_unit` and `consumer_unit` are explicitly observed on an `EventLinkInfo` shared field and differ (ignoring equivalent aliases like `INR`/`rupees`), assigning `CRITICAL` severity when the scale factor magnitude is `>= 100x` or domains are incompatible.
 - **Reason:** Requiring signals on both sides keeps false positives near zero on partially documented services, while magnitude-aware severity surfaces silent 100x–1000x billing/energy errors (e.g., `Wh` vs `kWh`) at `CRITICAL` priority.
+
+## D10 — Dual-mode BGE-M3 + deterministic 1024-dim embedder and per-project Qdrant isolation
+- **Date:** 2026-12-11
+- **Step:** S07
+- **Decision:** Implement `BgeM3Embedder` (`BAAI/bge-m3`, 1024-dim) with lazy `FlagEmbedding`/`sentence-transformers` loading alongside a deterministic 1024-dim `LocalSemanticEmbedder` (controlled via `EMBEDDING_BACKEND`), and isolate Qdrant using per-project collections (`neuroaudit_<project>_<hash>`) combined with mandatory `project_id` payload filters.
+- **Reason:** Keeps CI and unit tests fast and offline-safe without pulling multi-GB weights on every run while keeping the real `qdrant-client` + `rank_bm25` + RRF pipeline and `BAAI/bge-m3` production interface intact, and provides defense-in-depth multi-tenant isolation across Qdrant collections and payload filters.

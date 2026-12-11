@@ -46,10 +46,11 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done (with date and commit hash).
   - **CHECK:** fires on bug branch, silent on correct version (both unit tests).
   - **STATUS:** Done on `2026-12-11` | Commit: see `git log -1` for `[S06]`.
 
-- [ ] **S07** RAG indexing: chunking (code by method/class, config by key block),
+- [x] **S07** RAG indexing: chunking (code by method/class, config by key block),
   BGE-M3 embeddings, Qdrant with per-project namespace, BM25 index, hybrid
   retrieval (RRF fusion), metadata filters (service, file, event, field).
   - **CHECK:** query `"energy consumer implementation"` returns `billing-service` listener code in the top 3; project isolation test passes.
+  - **STATUS:** Done on `2026-12-11` | Commit: see `git log -1` for `[S07]`.
 
 - [ ] **S08** LLM investigation (Gemini): query rewriting from finding -> retrieval ->
   structured JSON diagnosis (`what`, `origin`, `impact`, `why`, `fix`, `confidence`)

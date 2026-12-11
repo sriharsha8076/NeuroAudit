@@ -27,6 +27,9 @@ class Settings(BaseSettings):
 
     qdrant_host: str = Field(default="localhost", alias="QDRANT_HOST")
     qdrant_port: int = Field(default=6333, alias="QDRANT_PORT")
+    qdrant_location: str = Field(default=":memory:", alias="QDRANT_LOCATION")
+    embedding_model: str = Field(default="BAAI/bge-m3", alias="EMBEDDING_MODEL")
+    embedding_backend: str = Field(default="auto", alias="EMBEDDING_BACKEND")
     neo4j_uri: str = Field(default="bolt://localhost:7687", alias="NEO4J_URI")
 
     workspace_root: Path = Field(
