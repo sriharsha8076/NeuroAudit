@@ -51,6 +51,15 @@ class BM25Index:
         bm25 = BM25Okapi(corpus_tokens)
         self._projects[project_id] = (scoped, bm25)
 
+    def add_chunks(self, project_id: str, chunks: list[DocumentChunk]) -> None:
+        """Append/update chunks in the project's BM25 index without erasing prior chunks."""
+        existing = list(self._projects[project_id][0]) if project_id in self._projects else []
+        by_id = {c.chunk_id: c for c in existing if c.project_id == project_id}
+        for c in chunks:
+            if c.project_id == project_id:
+                by_id[c.chunk_id] = c
+        self.index_chunks(project_id, list(by_id.values()))
+
     def delete_project(self, project_id: str) -> None:
         self._projects.pop(project_id, None)
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from config import Settings, get_settings
 from embeddings.bge_m3 import Embedder, get_embedder
 from graph.builder import build_knowledge_graph
@@ -10,8 +12,16 @@ from graph.neo4j_store import KnowledgeGraphStore
 from ingestion.ingestor import IngestionInventory
 from project_intelligence.models import ProjectModel
 from retrieval.bm25_index import BM25Index
-from retrieval.chunker import chunk_inventory
-from retrieval.models import DocumentChunk, RetrievalFilters, RetrievedChunk
+from retrieval.chunker import chunk_inventory, incident_to_chunk
+from retrieval.models import (
+    DocumentChunk,
+    HistoricalIncident,
+    RetrievalFilters,
+    RetrievedChunk,
+    RouteDecision,
+)
+from retrieval.pipelines import FivePipelineRagEngine
+from retrieval.router import RagPipelineRouter
 from retrieval.vector_store import QdrantVectorStore
 
 
@@ -34,18 +44,21 @@ class HybridRetriever:
         )
         self.bm25_index = bm25_index or BM25Index()
         self.graph_store = graph_store or KnowledgeGraphStore(settings=cfg)
+        self.router = RagPipelineRouter()
 
     def index_project(
         self,
         project_id: str,
         inventory: IngestionInventory,
         project_model: ProjectModel | None = None,
+        historical_incidents: Sequence[HistoricalIncident] | None = None,
     ) -> list[DocumentChunk]:
         """Chunk, embed, and index a project cleanly into Qdrant, BM25, and knowledge graph."""
         chunks = chunk_inventory(
             inventory,
             project_id=project_id,
             project_model=project_model,
+            historical_incidents=historical_incidents,
         )
         if not chunks:
             self.vector_store.delete_project(project_id)
@@ -59,6 +72,23 @@ class HybridRetriever:
         if project_model is not None:
             graph = build_knowledge_graph(project_model, project_id=project_id)
             self.graph_store.upsert_graph(graph)
+        return chunks
+
+    def index_incidents(
+        self,
+        project_id: str,
+        incidents: Sequence[HistoricalIncident],
+    ) -> list[DocumentChunk]:
+        """Index historical incidents/fixes into the project's `historical` RAG pipeline."""
+        chunks = [
+            incident_to_chunk(inc.model_copy(update={"project_id": project_id}))
+            for inc in incidents
+        ]
+        if not chunks:
+            return []
+        vectors = self.embedder.embed_documents([c.text for c in chunks])
+        self.vector_store.upsert_chunks(project_id, chunks, vectors, replace=False)
+        self.bm25_index.add_chunks(project_id, chunks)
         return chunks
 
     def _fuse_dense_bm25(
@@ -234,3 +264,26 @@ class HybridRetriever:
             )
             for item in ranked[:top_k]
         ]
+
+    def search_routed(
+        self,
+        project_id: str,
+        query: str,
+        *,
+        top_k: int = 5,
+        filters: RetrievalFilters | None = None,
+        finding_category: str | None = None,
+        expand_graph: bool = False,
+        rrf_k: int = 60,
+    ) -> tuple[list[RetrievedChunk], RouteDecision, dict[str, int], GraphExpansionResult | None]:
+        """Route a query across the five RAG pipelines and fuse ranked hits."""
+        engine = FivePipelineRagEngine(self, router=self.router)
+        return engine.query(
+            project_id,
+            query,
+            top_k=top_k,
+            filters=filters,
+            finding_category=finding_category,
+            expand_graph=expand_graph,
+            rrf_k=rrf_k,
+        )

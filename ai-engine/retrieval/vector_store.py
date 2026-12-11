@@ -56,13 +56,15 @@ class QdrantVectorStore:
         project_id: str,
         chunks: Sequence[DocumentChunk],
         vectors: Sequence[Sequence[float]],
+        *,
+        replace: bool = True,
     ) -> int:
         """Store embedded chunks inside the project's isolated Qdrant collection."""
         if len(chunks) != len(vectors):
             raise ValueError("chunks and vectors must have identical length")
 
         collection = project_collection_name(project_id)
-        if self.client.collection_exists(collection):
+        if replace and self.client.collection_exists(collection):
             self.client.delete_collection(collection)
         self._ensure_collection(collection)
 

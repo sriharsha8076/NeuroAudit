@@ -1,4 +1,4 @@
-"""Pydantic models for RAG chunks, metadata filters, and hybrid search hits."""
+"""Pydantic models for RAG chunks, metadata filters, 5-pipeline routing, and hybrid hits."""
 
 from __future__ import annotations
 
@@ -16,6 +16,8 @@ ChunkKind = Literal[
     "sql_table",
     "markdown_section",
     "pom",
+    "incident",
+    "lineage",
     "text",
 ]
 
@@ -23,7 +25,7 @@ PipelineKind = Literal["code", "contract", "business", "historical", "lineage"]
 
 
 class DocumentChunk(BaseModel):
-    """Indexable chunk of code, config, contract, or documentation with line evidence."""
+    """Indexable chunk of code, config, contract, documentation, history, or lineage."""
 
     chunk_id: str
     project_id: str
@@ -40,8 +42,27 @@ class DocumentChunk(BaseModel):
     text: str
 
 
+class HistoricalIncident(BaseModel):
+    """Past verified bug/incident or fix record indexed into the `historical` pipeline."""
+
+    incident_id: str
+    project_id: str
+    category: str
+    service: str
+    event: str = ""
+    field: str = ""
+    title: str
+    summary: str
+    root_cause: str
+    fix_recommendation: str
+    file_path: str
+    line_start: int = 1
+    line_end: int = 1
+    severity: str = "HIGH"
+
+
 class RetrievalFilters(BaseModel):
-    """Optional metadata filters enforced across both Qdrant and BM25."""
+    """Optional metadata filters enforced across Qdrant, BM25, and pipelines."""
 
     service: str | None = None
     file: str | None = None
@@ -61,11 +82,23 @@ class RetrievedChunk(BaseModel):
     bm25_score: float | None = None
 
 
+class RouteDecision(BaseModel):
+    """Query routing decision across NeuroAudit's five specialized RAG pipelines."""
+
+    query: str
+    selected_pipelines: list[PipelineKind]
+    pipeline_weights: dict[PipelineKind, float]
+    intent: str
+    reasons: dict[PipelineKind, str] = Field(default_factory=dict)
+
+
 class RagQueryResponse(BaseModel):
-    """API response wrapper for hybrid RRF and graph-assisted RAG search."""
+    """API response wrapper for hybrid RRF, 5-pipeline routed, and graph-assisted RAG search."""
 
     project_id: str
     query: str
     filters: RetrievalFilters = Field(default_factory=RetrievalFilters)
     results: list[RetrievedChunk] = Field(default_factory=list)
+    route: RouteDecision | None = None
+    pipeline_hits: dict[str, int] = Field(default_factory=dict)
     graph_expansion: GraphExpansionResult | None = None

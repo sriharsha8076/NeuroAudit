@@ -102,8 +102,9 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done (with date and commit hash).
   - **CHECK:** Neo4j graph populated from demo model; impact analysis query returns affected services/events/fields.
   - **STATUS:** Done on `2026-12-11` | Commit: see `git log -1` for `[S14]`.
 
-- [ ] **S15** Five RAG pipelines (Code, Contract, Business, Historical, Lineage) with a router.
+- [x] **S15** Five RAG pipelines (Code, Contract, Business, Historical, Lineage) with a router.
   - **CHECK:** router routes queries to the intended pipelines and retrieval tests pass.
+  - **STATUS:** Done on `2026-12-11` | Commit: see `git log -1` for `[S15]`.
 
 - [ ] **S16** Cross-encoder reranker, query rewriting, contextual compression.
   - **CHECK:** retrieval pipeline tests verify reranking, query rewriting, and compression behavior.

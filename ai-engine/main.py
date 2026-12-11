@@ -29,7 +29,15 @@ from ingestion.ingestor import (
     ingest_zip_bytes,
 )
 from project_intelligence import ProjectModel, extract_project_model
-from retrieval import HybridRetriever, RagQueryResponse, RetrievalFilters
+from retrieval import (
+    HistoricalIncident,
+    HybridRetriever,
+    PipelineKind,
+    RagPipelineRouter,
+    RagQueryResponse,
+    RetrievalFilters,
+    RouteDecision,
+)
 from test_generation import (
     GeneratedRegressionTest,
     SandboxExecutionResult,
@@ -69,13 +77,37 @@ class RagIndexResponse(BaseModel):
 
 
 class RagQueryRequest(BaseModel):
-    """Query payload for hybrid RRF and optional graph-assisted RAG search."""
+    """Query payload for hybrid RRF, 5-pipeline routed, and optional graph-assisted RAG search."""
 
     project_id: str = Field(..., min_length=1)
     query: str = Field(..., min_length=1)
     top_k: int = Field(default=5, ge=1, le=50)
     filters: RetrievalFilters | None = None
     expand_graph: bool = False
+    use_router: bool = True
+    finding_category: str | None = None
+
+
+class RouteQueryRequest(BaseModel):
+    """Payload to inspect 5-pipeline query routing without executing search."""
+
+    query: str = Field(..., min_length=1)
+    explicit_pipeline: PipelineKind | None = None
+    finding_category: str | None = None
+
+
+class IncidentIndexRequest(BaseModel):
+    """Payload to index historical incidents/fixes into the `historical` pipeline."""
+
+    project_id: str = Field(..., min_length=1)
+    incidents: list[HistoricalIncident]
+
+
+class IncidentIndexResponse(BaseModel):
+    """Summary returned after indexing historical incidents."""
+
+    project_id: str
+    incidents_indexed: int
 
 
 class InvestigateRequest(BaseModel):
@@ -277,13 +309,49 @@ async def rag_index_from_zip(
     )
 
 
+@app.post("/rag/route", response_model=RouteDecision)
+def rag_route_endpoint(request: RouteQueryRequest) -> RouteDecision:
+    """Determine which of the five RAG pipelines should answer a query."""
+    return RagPipelineRouter().route(
+        request.query,
+        explicit_pipeline=request.explicit_pipeline,
+        finding_category=request.finding_category,
+    )
+
+
+@app.post("/rag/index/incidents", response_model=IncidentIndexResponse)
+def rag_index_incidents_endpoint(
+    request: IncidentIndexRequest,
+    retriever: HybridRetriever = Depends(get_hybrid_retriever),
+) -> IncidentIndexResponse:
+    """Index past incidents and verified fixes into the project's `historical` pipeline."""
+    indexed = retriever.index_incidents(request.project_id, request.incidents)
+    return IncidentIndexResponse(
+        project_id=request.project_id,
+        incidents_indexed=len(indexed),
+    )
+
+
 @app.post("/rag/query", response_model=RagQueryResponse)
 def rag_query_endpoint(
     request: RagQueryRequest,
     retriever: HybridRetriever = Depends(get_hybrid_retriever),
 ) -> RagQueryResponse:
-    """Run hybrid Qdrant + BM25 RRF retrieval strictly scoped to project_id."""
-    if request.expand_graph:
+    """Run hybrid Qdrant + BM25 RRF retrieval with 5-pipeline routing scoped to project_id."""
+    route: RouteDecision | None = None
+    pipeline_hits: dict[str, int] = {}
+    graph_expansion = None
+
+    if request.use_router:
+        results, route, pipeline_hits, graph_expansion = retriever.search_routed(
+            request.project_id,
+            request.query,
+            top_k=request.top_k,
+            filters=request.filters,
+            finding_category=request.finding_category,
+            expand_graph=request.expand_graph,
+        )
+    elif request.expand_graph:
         results, graph_expansion = retriever.search_with_graph(
             request.project_id,
             request.query,
@@ -297,12 +365,13 @@ def rag_query_endpoint(
             top_k=request.top_k,
             filters=request.filters,
         )
-        graph_expansion = None
     return RagQueryResponse(
         project_id=request.project_id,
         query=request.query,
         filters=request.filters or RetrievalFilters(),
         results=results,
+        route=route,
+        pipeline_hits=pipeline_hits,
         graph_expansion=graph_expansion,
     )
 

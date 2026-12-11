@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Sequence
 from pathlib import Path
 import uuid
 
 from ingestion.ingestor import IngestedFileEntry, IngestionInventory
 from parsers.models import JavaTypeInfo
 from project_intelligence.models import ProjectModel
-from retrieval.models import ChunkKind, DocumentChunk, PipelineKind
+from retrieval.models import ChunkKind, DocumentChunk, HistoricalIncident, PipelineKind
 
 
 def _make_chunk_id(
@@ -290,6 +291,20 @@ def _chunk_yaml_or_properties(
     return chunks
 
 
+_HISTORICAL_HINTS = ("incident", "postmortem", "changelog", "historical", "hotfix")
+
+
+def _is_historical_markdown(file_path: str, title: str | None = None) -> bool:
+    path_low = file_path.lower()
+    if any(tok in path_low for tok in _HISTORICAL_HINTS):
+        return True
+    if title:
+        t_low = title.lower()
+        if any(tok in t_low for tok in ("incident", "postmortem", "past bug", "historical fix")):
+            return True
+    return False
+
+
 def _chunk_markdown_file(
     entry: IngestedFileEntry,
     project_id: str,
@@ -301,24 +316,27 @@ def _chunk_markdown_file(
         if not lines:
             return []
         body = "\n".join(lines)
+        is_hist = _is_historical_markdown(entry.path)
+        kind: ChunkKind = "incident" if is_hist else "markdown_section"
+        pipe: PipelineKind = "historical" if is_hist else "business"
         return [
             DocumentChunk(
                 chunk_id=_make_chunk_id(
-                    project_id, entry.path, 1, len(lines), "markdown_section", "document"
+                    project_id, entry.path, 1, len(lines), kind, "document"
                 ),
                 project_id=project_id,
-                pipeline="business",
+                pipeline=pipe,
                 service=service,
                 file_path=entry.path,
                 file_name=Path(entry.path).name,
                 line_start=1,
                 line_end=len(lines),
-                chunk_kind="markdown_section",
+                chunk_kind=kind,
                 symbol_name="document",
                 text=_format_chunk_text(
                     service=service,
                     file_path=entry.path,
-                    chunk_kind="markdown_section",
+                    chunk_kind=kind,
                     symbol_name="document",
                     events=[],
                     fields=[],
@@ -338,24 +356,27 @@ def _chunk_markdown_file(
         le = max(ls, le)
         title = str(heading["text"])
         body = _slice_lines(lines, ls, le)
+        is_hist = _is_historical_markdown(entry.path, title)
+        kind = "incident" if is_hist else "markdown_section"
+        pipe = "historical" if is_hist else "business"
         chunks.append(
             DocumentChunk(
                 chunk_id=_make_chunk_id(
-                    project_id, entry.path, ls, le, "markdown_section", title
+                    project_id, entry.path, ls, le, kind, title
                 ),
                 project_id=project_id,
-                pipeline="business",
+                pipeline=pipe,
                 service=service,
                 file_path=entry.path,
                 file_name=Path(entry.path).name,
                 line_start=ls,
                 line_end=le,
-                chunk_kind="markdown_section",
+                chunk_kind=kind,
                 symbol_name=title,
                 text=_format_chunk_text(
                     service=service,
                     file_path=entry.path,
-                    chunk_kind="markdown_section",
+                    chunk_kind=kind,
                     symbol_name=title,
                     events=[],
                     fields=[],
@@ -406,13 +427,151 @@ def _chunk_whole_or_structured(
     )
 
 
+def incident_to_chunk(incident: HistoricalIncident) -> DocumentChunk:
+    """Convert a HistoricalIncident into an indexable `historical` pipeline DocumentChunk."""
+    events = [incident.event] if incident.event else []
+    fields = [incident.field] if incident.field else []
+    body = (
+        f"Incident {incident.incident_id} [{incident.severity}] ({incident.category}): {incident.title}\n"
+        f"Summary: {incident.summary}\n"
+        f"Root cause: {incident.root_cause}\n"
+        f"Fix recommendation: {incident.fix_recommendation}"
+    )
+    return DocumentChunk(
+        chunk_id=_make_chunk_id(
+            incident.project_id,
+            incident.file_path,
+            incident.line_start,
+            incident.line_end,
+            "incident",
+            incident.incident_id,
+        ),
+        project_id=incident.project_id,
+        pipeline="historical",
+        service=incident.service,
+        file_path=incident.file_path,
+        file_name=Path(incident.file_path).name,
+        line_start=incident.line_start,
+        line_end=incident.line_end,
+        chunk_kind="incident",
+        symbol_name=incident.incident_id,
+        events=events,
+        fields=fields,
+        text=_format_chunk_text(
+            service=incident.service,
+            file_path=incident.file_path,
+            chunk_kind="incident",
+            symbol_name=incident.incident_id,
+            events=events,
+            fields=fields,
+            body=body,
+        ),
+    )
+
+
+def build_lineage_chunks(project_id: str, model: ProjectModel) -> list[DocumentChunk]:
+    """Synthesize evidence-grounded `lineage` pipeline chunks from ProjectModel graph links."""
+    chunks: list[DocumentChunk] = []
+
+    for link in model.event_links:
+        ev = link.evidence[0] if link.evidence else None
+        if ev is None or not ev.file_path:
+            continue
+        events = [e for e in (link.topic, link.producer_event, link.consumer_event) if e]
+        fields = [fc.field_name for fc in link.shared_fields]
+        field_desc = ", ".join(
+            f"{fc.field_name} (producer={fc.producer_unit or '?'}, consumer={fc.consumer_unit or '?'})"
+            for fc in link.shared_fields
+        )
+        body = (
+            f"Event lineage: Service {link.producer_service} -[:PRODUCES]-> topic {link.topic} "
+            f"({link.producer_event or link.topic}) <-[:CONSUMES]- Service {link.consumer_service} "
+            f"({link.consumer_event or link.topic}).\n"
+            f"Shared fields: {field_desc or 'none'}."
+        )
+        chunks.append(
+            DocumentChunk(
+                chunk_id=_make_chunk_id(
+                    project_id, ev.file_path, ev.line_start, ev.line_end, "lineage", f"link:{link.topic}"
+                ),
+                project_id=project_id,
+                pipeline="lineage",
+                service=link.consumer_service,
+                file_path=ev.file_path,
+                file_name=Path(ev.file_path).name,
+                line_start=ev.line_start,
+                line_end=ev.line_end,
+                chunk_kind="lineage",
+                symbol_name=f"lineage:{link.topic}",
+                events=events,
+                fields=fields,
+                text=_format_chunk_text(
+                    service=link.consumer_service,
+                    file_path=ev.file_path,
+                    chunk_kind="lineage",
+                    symbol_name=f"lineage:{link.topic}",
+                    events=events,
+                    fields=fields,
+                    body=body,
+                ),
+            )
+        )
+
+    for svc in model.services:
+        ev = svc.evidence[0] if svc.evidence else None
+        if ev is None or not ev.file_path:
+            continue
+        produced = [p.topic for p in model.kafka_producers if p.service == svc.name]
+        consumed = [c.topic for c in model.kafka_consumers if c.service == svc.name]
+        tables = [t.table_name for t in model.database_tables if t.service == svc.name]
+        apis = [f"{ep.method} {ep.path}" for ep in model.endpoints if ep.service == svc.name]
+        ev_list = sorted(set(produced + consumed))
+        body = (
+            f"Service topology for {svc.name}: "
+            f"produces={produced or ['none']}; "
+            f"consumes={consumed or ['none']}; "
+            f"database_tables={tables or ['none']}; "
+            f"apis={apis or ['none']}."
+        )
+        chunks.append(
+            DocumentChunk(
+                chunk_id=_make_chunk_id(
+                    project_id, ev.file_path, ev.line_start, ev.line_end, "lineage", f"svc:{svc.name}"
+                ),
+                project_id=project_id,
+                pipeline="lineage",
+                service=svc.name,
+                file_path=ev.file_path,
+                file_name=Path(ev.file_path).name,
+                line_start=ev.line_start,
+                line_end=ev.line_end,
+                chunk_kind="lineage",
+                symbol_name=f"service_lineage:{svc.name}",
+                events=ev_list,
+                fields=[],
+                text=_format_chunk_text(
+                    service=svc.name,
+                    file_path=ev.file_path,
+                    chunk_kind="lineage",
+                    symbol_name=f"service_lineage:{svc.name}",
+                    events=ev_list,
+                    fields=[],
+                    body=body,
+                ),
+            )
+        )
+
+    return chunks
+
+
 def chunk_inventory(
     inventory: IngestionInventory,
     *,
     project_id: str | None = None,
     project_model: ProjectModel | None = None,
+    historical_incidents: Sequence[HistoricalIncident] | None = None,
 ) -> list[DocumentChunk]:
-    """Split an ingested repository into code/config/contract/business chunks with line evidence."""
+    """Split an ingested repository into code/contract/business/historical/lineage chunks."""
     pid = project_id or inventory.project_id or "default"
     event_topics, event_fields, class_events = _build_event_field_lookup(project_model)
     chunks: list[DocumentChunk] = []
@@ -522,5 +681,12 @@ def chunk_inventory(
             )
             if one:
                 chunks.append(one)
+
+    if project_model is not None:
+        chunks.extend(build_lineage_chunks(pid, project_model))
+
+    for inc in historical_incidents or ():
+        scoped_inc = inc.model_copy(update={"project_id": pid})
+        chunks.append(incident_to_chunk(scoped_inc))
 
     return chunks
