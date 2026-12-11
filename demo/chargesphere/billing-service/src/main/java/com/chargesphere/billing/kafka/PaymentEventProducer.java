@@ -6,6 +6,7 @@ import com.chargesphere.billing.model.BillingRecord;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,7 +21,7 @@ import org.springframework.stereotype.Service;
 public class PaymentEventProducer {
 
     public static final String CURRENCY_UNIT_PAISE = "paise";
-    public static final String EXPECTED_TIMEZONE = "UTC";
+    public static final String EXPECTED_TIMEZONE = "IST";
     private static final BigDecimal PAISE_PER_RUPEE = new BigDecimal("100");
 
     private final KafkaTemplate<String, PaymentCapturedEvent> paymentCapturedTemplate;
@@ -58,7 +59,8 @@ public class PaymentEventProducer {
 
     public PaymentCapturedEvent publishPaymentCaptured(BillingRecord record, String paymentId) {
         BigDecimal amountPaise = record.totalCost().multiply(PAISE_PER_RUPEE);
-        String capturedAtUtc = DateTimeFormatter.ISO_INSTANT.format(Instant.now(clock).atOffset(ZoneOffset.UTC));
+        String capturedAtIst =
+                DateTimeFormatter.ISO_LOCAL_DATE_TIME.format(Instant.now(clock).atZone(ZoneId.of("Asia/Kolkata")));
         String eventId = "evt-cap-" + paymentId;
 
         PaymentCapturedEvent event = new PaymentCapturedEvent(
@@ -70,7 +72,7 @@ public class PaymentEventProducer {
                 CURRENCY_UNIT_PAISE,
                 "CAPTURED",
                 1,
-                capturedAtUtc,
+                capturedAtIst,
                 EXPECTED_TIMEZONE);
 
         paymentCapturedTemplate.send(paymentCapturedTopic, record.sessionId(), event);
