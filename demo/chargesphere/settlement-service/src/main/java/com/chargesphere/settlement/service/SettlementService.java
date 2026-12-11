@@ -103,9 +103,7 @@ public class SettlementService {
             throw new IllegalArgumentException("refundAmount must be positive");
         }
         BigDecimal nextRefundTotal = existing.refundedPaise().add(refundAmount);
-        if (nextRefundTotal.compareTo(capturedAmount) > 0) {
-            throw new IllegalArgumentException("Business invariant violated: refund <= captured");
-        }
+        // Buggy omission: fails to enforce cumulative refund <= captured invariant.
 
         validateTransition(existing.status(), PaymentStatus.REFUNDED);
 
