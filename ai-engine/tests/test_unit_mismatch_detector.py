@@ -85,7 +85,7 @@ def test_detector_is_silent_on_correct_chargesphere_version() -> None:
     result = run_deterministic_detection(model)
 
     assert result.project_id == "proj-ok-1"
-    assert result.checked_links == 1
+    assert result.checked_links == 3
     assert result.findings == []
 
     # Also verify via FastAPI /detect/zip endpoint using committed main source archive

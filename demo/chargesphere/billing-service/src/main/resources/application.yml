@@ -6,6 +6,11 @@ spring:
     name: billing-service
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        spring.json.add.type.headers: false
     consumer:
       group-id: billing-service-group
       auto-offset-reset: earliest
@@ -28,6 +33,8 @@ chargesphere:
   kafka:
     topics:
       energy-consumed: energy.consumed
+      payment-captured: payment.captured
+      payment-refund-requested: payment.refund.requested
   billing:
     tariff-per-kwh: 0.30
     currency: USD

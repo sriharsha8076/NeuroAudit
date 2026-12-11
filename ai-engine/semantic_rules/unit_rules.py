@@ -50,6 +50,10 @@ def evaluate_unit_pair(
     p_cat = unit_category(p_unit)
     c_cat = unit_category(c_unit)
 
+    # Timezone mismatches are handled exclusively by S13b (`TIMEZONE_MISMATCH`).
+    if p_cat == "timezone" or c_cat == "timezone":
+        return None
+
     # Check equivalent currency aliases like INR == rupees if both denote rupees.
     if {p_unit, c_unit} == {"INR", "rupees"}:
         return None

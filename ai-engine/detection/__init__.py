@@ -1,5 +1,14 @@
 ﻿"""Deterministic semantic mismatch detection package."""
 
+from detection.extended_detectors import (
+    detect_all_extended_semantics,
+    detect_event_ordering_violations,
+    detect_idempotency_gaps,
+    detect_invariant_violations,
+    detect_relationship_mismatches,
+    detect_state_transition_mismatches,
+    detect_timezone_mismatches,
+)
 from detection.models import (
     CandidateFinding,
     DetectionResult,
@@ -16,6 +25,13 @@ __all__ = [
     "FindingEvidence",
     "FindingStatus",
     "Severity",
+    "detect_all_extended_semantics",
+    "detect_event_ordering_violations",
+    "detect_idempotency_gaps",
+    "detect_invariant_violations",
+    "detect_relationship_mismatches",
+    "detect_state_transition_mismatches",
+    "detect_timezone_mismatches",
     "detect_unit_mismatches",
     "run_deterministic_detection",
 ]

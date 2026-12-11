@@ -2,49 +2,10 @@
 
 from __future__ import annotations
 
-import hashlib
-
+from detection.common import dedupe_evidence, span_to_evidence, stable_finding_id
 from detection.models import CandidateFinding, FindingEvidence
 from project_intelligence.models import EventLinkInfo, ProjectModel, UnitSignal
 from semantic_rules.unit_rules import evaluate_unit_pair
-
-
-def _stable_finding_id(
-    project_id: str | None,
-    category: str,
-    topic: str,
-    producer_service: str,
-    consumer_service: str,
-    field_name: str,
-) -> str:
-    raw = "|".join(
-        [
-            project_id or "",
-            category,
-            topic,
-            producer_service,
-            consumer_service,
-            field_name,
-        ]
-    )
-    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:12]
-    return f"NA-{digest}"
-
-
-def _signal_to_evidence(
-    sig: UnitSignal,
-    service: str,
-    role: str,
-) -> FindingEvidence:
-    return FindingEvidence(
-        file_path=sig.evidence.file_path,
-        line_start=sig.evidence.line_start,
-        line_end=sig.evidence.line_end,
-        service=service,
-        role=role,  # type: ignore[arg-type]
-        source_kind=sig.source_kind,
-        detail=sig.detail,
-    )
 
 
 def _collect_link_evidence(
@@ -55,9 +16,9 @@ def _collect_link_evidence(
     raw_items: list[FindingEvidence] = []
 
     for sig in producer_signals:
-        raw_items.append(_signal_to_evidence(sig, link.producer_service, "producer"))
+        raw_items.append(span_to_evidence(sig.evidence, link.producer_service, "producer", sig.source_kind, sig.detail))
     for sig in consumer_signals:
-        raw_items.append(_signal_to_evidence(sig, link.consumer_service, "consumer"))
+        raw_items.append(span_to_evidence(sig.evidence, link.consumer_service, "consumer", sig.source_kind, sig.detail))
 
     # Fall back to link-level evidence if one side had fewer explicit signals.
     for ev in link.evidence:
@@ -73,25 +34,16 @@ def _collect_link_evidence(
                 else (link.consumer_service if role == "consumer" else link.producer_service)
             )
             raw_items.append(
-                FindingEvidence(
-                    file_path=ev.file_path,
-                    line_start=ev.line_start,
-                    line_end=ev.line_end,
-                    service=svc,
-                    role=role,  # type: ignore[arg-type]
-                    source_kind="event_link",
-                    detail=ev.detail or f"Topic link {link.topic}",
+                span_to_evidence(
+                    ev,
+                    svc,
+                    role,  # type: ignore[arg-type]
+                    "event_link",
+                    ev.detail or f"Topic link {link.topic}",
                 )
             )
 
-    deduped: list[FindingEvidence] = []
-    seen: set[tuple[str, int, int, str]] = set()
-    for item in raw_items:
-        key = (item.file_path, item.line_start, item.line_end, item.role)
-        if key not in seen:
-            seen.add(key)
-            deduped.append(item)
-    return deduped
+    return dedupe_evidence(raw_items)
 
 
 def detect_unit_mismatches(model: ProjectModel) -> list[CandidateFinding]:
@@ -118,8 +70,9 @@ def detect_unit_mismatches(model: ProjectModel) -> list[CandidateFinding]:
             event_name = (
                 link.producer_event or link.consumer_event or link.topic
             )
-            category = "UNIT_MISMATCH"
-            finding_id = _stable_finding_id(
+            is_currency = comparison.category == "currency"
+            category = "CURRENCY_MISMATCH" if is_currency else "UNIT_MISMATCH"
+            finding_id = stable_finding_id(
                 model.project_id,
                 category,
                 link.topic,
@@ -127,8 +80,9 @@ def detect_unit_mismatches(model: ProjectModel) -> list[CandidateFinding]:
                 link.consumer_service,
                 field_cmp.field_name,
             )
+            label = "Currency unit mismatch" if is_currency else "Unit mismatch"
             title = (
-                f"Unit mismatch on '{event_name}.{field_cmp.field_name}': "
+                f"{label} on '{event_name}.{field_cmp.field_name}': "
                 f"{link.producer_service} emits {comparison.producer_unit}, "
                 f"{link.consumer_service} expects {comparison.consumer_unit}"
             )

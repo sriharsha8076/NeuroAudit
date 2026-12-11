@@ -166,6 +166,141 @@ class BusinessRuleInfo(BaseModel):
     evidence: EvidenceSpan
 
 
+class TimezoneSignal(BaseModel):
+    """Observed timezone signal on a timestamp field or service configuration."""
+
+    field_name: str
+    timezone: str
+    source_kind: str
+    detail: str
+    evidence: EvidenceSpan
+
+
+class TimezoneLinkInfo(BaseModel):
+    """Side-by-side timestamp timezone assumptions across a producer -> consumer link."""
+
+    topic: str
+    producer_service: str
+    consumer_service: str
+    event_name: str
+    field_name: str
+    producer_timezone: str | None = None
+    consumer_timezone: str | None = None
+    producer_signals: list[TimezoneSignal] = Field(default_factory=list)
+    consumer_signals: list[TimezoneSignal] = Field(default_factory=list)
+
+
+class StateMachineInfo(BaseModel):
+    """Declared state machine enum and allowed transitions."""
+
+    name: str
+    service: str
+    states: list[str] = Field(default_factory=list)
+    allowed_transitions: dict[str, list[str]] = Field(default_factory=dict)
+    terminal_states: list[str] = Field(default_factory=list)
+    evidence: EvidenceSpan
+
+
+class ObservedTransitionInfo(BaseModel):
+    """Observed state transition or emitted state in service code."""
+
+    service: str
+    class_name: str
+    method_name: str
+    topic: str | None = None
+    event_name: str | None = None
+    from_state: str | None = None
+    to_state: str
+    validated: bool = False
+    evidence: EvidenceSpan
+
+
+class EventOrderingRuleInfo(BaseModel):
+    """Documented or declared event ordering pipeline rule."""
+
+    ordered_topics: list[str] = Field(default_factory=list)
+    ordered_events: list[str] = Field(default_factory=list)
+    source_file: str
+    evidence: EvidenceSpan
+
+
+class ObservedEventEmissionInfo(BaseModel):
+    """Observed Kafka event send site with sequence and line position."""
+
+    service: str
+    class_name: str
+    method_name: str
+    topic: str
+    event_type: str | None = None
+    sequence_number: int | None = None
+    evidence: EvidenceSpan
+
+
+class ConsumerOrderingCheckInfo(BaseModel):
+    """Whether a downstream consumer verifies prerequisite state/sequence ordering."""
+
+    service: str
+    topic: str
+    event_type: str | None = None
+    checks_prior_record: bool = False
+    checks_sequence: bool = False
+    evidence: EvidenceSpan
+
+
+class IdempotencyLinkInfo(BaseModel):
+    """Idempotency / deduplication posture across a Kafka event link."""
+
+    topic: str
+    producer_service: str
+    consumer_service: str
+    event_type: str | None = None
+    producer_idempotency_field: str | None = None
+    consumer_has_dedup_guard: bool = False
+    consumer_dedup_detail: str | None = None
+    is_mutating_financial: bool = False
+    producer_evidence: EvidenceSpan | None = None
+    consumer_evidence: EvidenceSpan
+
+
+class RelationshipUsageInfo(BaseModel):
+    """Observed cross-entity identifier binding or lookup."""
+
+    service: str
+    class_name: str
+    method_name: str
+    target_type: str
+    target_field: str
+    passed_expression: str
+    inferred_source_field: str | None = None
+    evidence: EvidenceSpan
+    schema_evidence: EvidenceSpan | None = None
+
+
+class BusinessInvariantRuleInfo(BaseModel):
+    """Declared numeric/domain invariant constraint (e.g., refund <= captured)."""
+
+    name: str
+    lhs_field: str
+    operator: str
+    rhs_field: str
+    source_file: str
+    service: str | None = None
+    evidence: EvidenceSpan
+
+
+class ObservedInvariantCheckInfo(BaseModel):
+    """Observed refund/settlement enforcement check inside a Java service method."""
+
+    service: str
+    class_name: str
+    method_name: str
+    topic: str | None = None
+    domain_kind: str
+    has_refund_captured_guard: bool
+    guard_detail: str
+    evidence: EvidenceSpan
+
+
 class ProjectModel(BaseModel):
     """Complete evidence-grounded architectural and semantic model of a project."""
 
@@ -181,3 +316,13 @@ class ProjectModel(BaseModel):
     database_tables: list[DatabaseTableInfo] = Field(default_factory=list)
     api_calls: list[ServiceApiCallInfo] = Field(default_factory=list)
     business_rules: list[BusinessRuleInfo] = Field(default_factory=list)
+    timezone_links: list[TimezoneLinkInfo] = Field(default_factory=list)
+    state_machines: list[StateMachineInfo] = Field(default_factory=list)
+    observed_transitions: list[ObservedTransitionInfo] = Field(default_factory=list)
+    event_ordering_rules: list[EventOrderingRuleInfo] = Field(default_factory=list)
+    observed_event_emissions: list[ObservedEventEmissionInfo] = Field(default_factory=list)
+    consumer_ordering_checks: list[ConsumerOrderingCheckInfo] = Field(default_factory=list)
+    idempotency_links: list[IdempotencyLinkInfo] = Field(default_factory=list)
+    relationship_usages: list[RelationshipUsageInfo] = Field(default_factory=list)
+    invariant_rules: list[BusinessInvariantRuleInfo] = Field(default_factory=list)
+    invariant_checks: list[ObservedInvariantCheckInfo] = Field(default_factory=list)

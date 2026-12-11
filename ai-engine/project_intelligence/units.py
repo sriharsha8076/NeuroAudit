@@ -60,10 +60,66 @@ _STANDALONE_UNIT_RE = re.compile(
 
 _MEASURED_FIELD_BY_CATEGORY = {
     "energy": ("energy", "kwh", "power", "consumption"),
-    "currency": ("amount", "price", "cost", "total", "fee", "refund", "payment", "tariff"),
+    "currency": ("amount", "refund", "price", "cost", "total", "fee", "tariff"),
     "time": ("duration", "latency", "timeout", "ttl", "timestamp", "elapsed"),
-    "timezone": ("timestamp", "time", "createdat", "billedat", "occurredat"),
+    "timezone": ("capturedat", "requestedat", "settledat", "timestamp", "billedat", "createdat", "occurredat", "time"),
 }
+
+_TIMEZONE_ALIASES = {
+    "utc": "UTC",
+    "z": "UTC",
+    "gmt": "UTC",
+    "etc/utc": "UTC",
+    "ist": "IST",
+    "asia/kolkata": "IST",
+    "asia/calcutta": "IST",
+    "est": "EST",
+    "edt": "EST",
+    "america/new_york": "EST",
+    "pst": "PST",
+    "pdt": "PST",
+    "america/los_angeles": "PST",
+    "cet": "CET",
+    "europe/berlin": "CET",
+}
+
+
+_TIMEZONE_WORDS = (
+    "utc",
+    "gmt",
+    "etc/utc",
+    "ist",
+    "asia/kolkata",
+    "asia/calcutta",
+    "est",
+    "edt",
+    "america/new_york",
+    "pst",
+    "pdt",
+    "america/los_angeles",
+    "cet",
+    "europe/berlin",
+)
+
+
+def normalize_timezone(raw: str | None) -> str | None:
+    """Normalize timezone IDs/abbreviations into canonical zone names."""
+    if raw is None:
+        return None
+    cleaned = raw.strip().strip('"').strip("'").strip()
+    if not cleaned:
+        return None
+    low = cleaned.lower()
+    direct = _TIMEZONE_ALIASES.get(low)
+    if direct:
+        return direct
+    for alias in _TIMEZONE_WORDS:
+        if re.search(rf"(?<![a-z0-9]){re.escape(alias)}(?![a-z0-9])", low):
+            return _TIMEZONE_ALIASES[alias]
+    # Handle ISO timestamps ending in Z (e.g. 2026-01-01T00:00:00Z).
+    if re.search(r"\d{2}:\d{2}:\d{2}(?:\.\d+)?z$", low):
+        return "UTC"
+    return None
 
 
 def normalize_unit(raw: str | None) -> str | None:
@@ -139,8 +195,12 @@ def match_field_for_unit(
     lower_map = {f.lower(): f for f in candidate_fields}
 
     # 1. Exact overlap between identifier tokens in hint_name and candidate field names.
+    ignored_measured = {"unit", "currencyunit", "status", "timezone"}
     hint_tokens = set(split_identifier_tokens(hint_name))
     for f in candidate_fields:
+        f_low = f.lower()
+        if cat != "timezone" and (f_low.endswith("id") or f_low in ignored_measured):
+            continue
         f_tokens = set(split_identifier_tokens(f))
         if f_tokens & hint_tokens:
             return f
@@ -149,6 +209,8 @@ def match_field_for_unit(
     keywords = _MEASURED_FIELD_BY_CATEGORY.get(cat, ())
     for kw in keywords:
         for f_low, f_orig in lower_map.items():
+            if cat != "timezone" and (f_low.endswith("id") or f_low in ignored_measured):
+                continue
             if kw in f_low:
                 return f_orig
 

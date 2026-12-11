@@ -24,30 +24,35 @@ def test_project_model_on_correct_chargesphere_main() -> None:
     model = extract_project_model(inventory)
 
     svc_by_name = {s.name: s for s in model.services}
-    assert set(svc_by_name.keys()) == {"charging-service", "billing-service"}
+    assert set(svc_by_name.keys()) == {"charging-service", "billing-service", "settlement-service"}
     assert svc_by_name["charging-service"].port == 8081
     assert svc_by_name["billing-service"].port == 8082
+    assert svc_by_name["settlement-service"].port == 8083
 
     endpoint_sigs = {(e.service, e.method, e.path) for e in model.endpoints}
     assert ("charging-service", "POST", "/api/charging/sessions") in endpoint_sigs
     assert ("billing-service", "GET", "/api/billing/records/{sessionId}") in endpoint_sigs
+    assert ("settlement-service", "GET", "/api/settlements/{paymentId}") in endpoint_sigs
 
-    assert len(model.kafka_producers) == 1
-    producer = model.kafka_producers[0]
+    prod_by_topic = {p.topic: p for p in model.kafka_producers}
+    assert {"energy.consumed", "payment.captured", "payment.refund.requested", "settlement.completed"} <= set(prod_by_topic.keys())
+    producer = prod_by_topic["energy.consumed"]
     assert producer.service == "charging-service"
     assert producer.topic == "energy.consumed"
     assert producer.event_type == "EnergyConsumedEvent"
     assert producer.field_units.get("energy") == "kWh"
 
-    assert len(model.kafka_consumers) == 1
-    consumer = model.kafka_consumers[0]
+    cons_by_topic = {c.topic: c for c in model.kafka_consumers}
+    assert {"energy.consumed", "payment.captured", "payment.refund.requested"} <= set(cons_by_topic.keys())
+    consumer = cons_by_topic["energy.consumed"]
     assert consumer.service == "billing-service"
     assert consumer.topic == "energy.consumed"
     assert consumer.event_type == "EnergyConsumedEvent"
     assert consumer.field_units.get("energy") == "kWh"
 
-    assert len(model.event_links) == 1
-    link = model.event_links[0]
+    links_by_topic = {l.topic: l for l in model.event_links}
+    assert {"energy.consumed", "payment.captured", "payment.refund.requested"} <= set(links_by_topic.keys())
+    link = links_by_topic["energy.consumed"]
     assert link.topic == "energy.consumed"
     assert link.producer_service == "charging-service"
     assert link.consumer_service == "billing-service"

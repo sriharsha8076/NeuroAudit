@@ -72,6 +72,24 @@ class JavaCommentInfo(BaseModel):
     line_end: int
 
 
+class JavaConditionInfo(BaseModel):
+    """Branch or guard condition observed inside a Java method."""
+
+    expression: str
+    throws_exception: bool = False
+    returns_early: bool = False
+    line_start: int
+    line_end: int
+
+
+class JavaStaticBlockInfo(BaseModel):
+    """Static initializer block within a Java type (often populating transition maps)."""
+
+    calls: list[JavaCallInfo] = Field(default_factory=list)
+    line_start: int
+    line_end: int
+
+
 class JavaMethodInfo(BaseModel):
     """Parsed Java method declaration."""
 
@@ -83,6 +101,7 @@ class JavaMethodInfo(BaseModel):
     calls: list[JavaCallInfo] = Field(default_factory=list)
     object_creations: list[JavaObjectCreationInfo] = Field(default_factory=list)
     local_variables: list[JavaLocalVarInfo] = Field(default_factory=list)
+    conditions: list[JavaConditionInfo] = Field(default_factory=list)
     inline_comments: list[JavaCommentInfo] = Field(default_factory=list)
     comment: str | None = None
     line_start: int
@@ -96,8 +115,10 @@ class JavaTypeInfo(BaseModel):
     name: str
     annotations: list[JavaAnnotationInfo] = Field(default_factory=list)
     fields: list[JavaFieldInfo] = Field(default_factory=list)
+    enum_constants: list[str] = Field(default_factory=list)
     constructors: list[JavaMethodInfo] = Field(default_factory=list)
     methods: list[JavaMethodInfo] = Field(default_factory=list)
+    static_blocks: list[JavaStaticBlockInfo] = Field(default_factory=list)
     comment: str | None = None
     line_start: int
     line_end: int

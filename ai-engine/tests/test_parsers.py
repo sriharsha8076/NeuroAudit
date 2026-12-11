@@ -63,7 +63,7 @@ def test_pom_parser_extracts_modules_dependencies_and_blocks_xxe() -> None:
     assert doc.file_type == "pom"
     assert doc.parse_error is None
     assert doc.data["artifact_id"] == "chargesphere-parent"
-    assert [m["name"] for m in doc.data["modules"]] == ["charging-service", "billing-service"]
+    assert [m["name"] for m in doc.data["modules"]] == ["charging-service", "billing-service", "settlement-service"]
 
     svc_pom = (DEMO_CHARGESPHERE / "billing-service/pom.xml").read_text(encoding="utf-8")
     svc_doc = parse_file("billing-service/pom.xml", svc_pom)

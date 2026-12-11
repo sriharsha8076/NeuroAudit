@@ -10,11 +10,13 @@ from parsers.models import (
     JavaAnnotationInfo,
     JavaCallInfo,
     JavaCommentInfo,
+    JavaConditionInfo,
     JavaFieldInfo,
     JavaLocalVarInfo,
     JavaMethodInfo,
     JavaObjectCreationInfo,
     JavaParamInfo,
+    JavaStaticBlockInfo,
     JavaTypeInfo,
     ParsedJavaFile,
 )
@@ -170,19 +172,29 @@ def _extract_field_type(source: bytes, field_node: tree_sitter.Node) -> str:
     return "Object"
 
 
+def _subtree_contains_type(node: tree_sitter.Node | None, target_type: str) -> bool:
+    if node is None:
+        return False
+    if node.type == target_type:
+        return True
+    return any(_subtree_contains_type(c, target_type) for c in node.children)
+
+
 def _extract_body_details(
     source: bytes, body_node: tree_sitter.Node | None
 ) -> tuple[
     list[JavaCallInfo],
     list[JavaObjectCreationInfo],
     list[JavaLocalVarInfo],
+    list[JavaConditionInfo],
     list[JavaCommentInfo],
 ]:
     if body_node is None:
-        return [], [], [], []
+        return [], [], [], [], []
     calls: list[JavaCallInfo] = []
     creations: list[JavaObjectCreationInfo] = []
     local_vars: list[JavaLocalVarInfo] = []
+    conditions: list[JavaConditionInfo] = []
     comments: list[JavaCommentInfo] = []
 
     def walk(node: tree_sitter.Node) -> None:
@@ -206,6 +218,21 @@ def _extract_body_details(
                 JavaObjectCreationInfo(
                     type_name=_node_text(source, type_node),
                     arguments_raw=_node_text(source, args_node),
+                    line_start=node.start_point.row + 1,
+                    line_end=node.end_point.row + 1,
+                )
+            )
+        elif node.type == "if_statement":
+            cond_node = node.child_by_field_name("condition")
+            conseq_node = node.child_by_field_name("consequence")
+            expr = _node_text(source, cond_node).strip()
+            if expr.startswith("(") and expr.endswith(")"):
+                expr = expr[1:-1].strip()
+            conditions.append(
+                JavaConditionInfo(
+                    expression=expr,
+                    throws_exception=_subtree_contains_type(conseq_node, "throw_statement"),
+                    returns_early=_subtree_contains_type(conseq_node, "return_statement"),
                     line_start=node.start_point.row + 1,
                     line_end=node.end_point.row + 1,
                 )
@@ -239,7 +266,7 @@ def _extract_body_details(
             walk(child)
 
     walk(body_node)
-    return calls, creations, local_vars, comments
+    return calls, creations, local_vars, conditions, comments
 
 
 def _extract_parameters(source: bytes, params_node: tree_sitter.Node | None) -> list[JavaParamInfo]:
@@ -277,8 +304,10 @@ def _extract_type_info(
     type_name = _node_text(source, name_node)
 
     fields: list[JavaFieldInfo] = []
+    enum_constants: list[str] = []
     constructors: list[JavaMethodInfo] = []
     methods: list[JavaMethodInfo] = []
+    static_blocks: list[JavaStaticBlockInfo] = []
 
     if kind == "record":
         params_node = type_node.child_by_field_name("parameters")
@@ -298,7 +327,22 @@ def _extract_type_info(
     if body_node is not None:
         members = body_node.children
         for idx, member in enumerate(members):
-            if member.type == "field_declaration":
+            if member.type == "enum_constant":
+                cname_node = member.child_by_field_name("name")
+                cname = _node_text(source, cname_node).strip()
+                if cname:
+                    enum_constants.append(cname)
+            elif member.type == "static_initializer":
+                blk = next((c for c in member.children if c.type == "block"), member)
+                sb_calls, _, _, _, _ = _extract_body_details(source, blk)
+                static_blocks.append(
+                    JavaStaticBlockInfo(
+                        calls=sb_calls,
+                        line_start=member.start_point.row + 1,
+                        line_end=member.end_point.row + 1,
+                    )
+                )
+            elif member.type == "field_declaration":
                 f_anns, f_mods = _extract_annotations_and_modifiers(source, member)
                 f_type = _extract_field_type(source, member)
                 f_comment = _preceding_comment(source, members, idx)
@@ -333,7 +377,7 @@ def _extract_type_info(
                     None,
                 )
                 m_comment = _preceding_comment(source, members, idx)
-                calls, creations, local_vars, inline_comments = _extract_body_details(
+                calls, creations, local_vars, conditions, inline_comments = _extract_body_details(
                     source, m_body
                 )
                 target_list = constructors if is_ctor else methods
@@ -347,6 +391,7 @@ def _extract_type_info(
                         calls=calls,
                         object_creations=creations,
                         local_variables=local_vars,
+                        conditions=conditions,
                         inline_comments=inline_comments,
                         comment=m_comment,
                         line_start=member.start_point.row + 1,
@@ -359,8 +404,10 @@ def _extract_type_info(
         name=type_name,
         annotations=anns,
         fields=fields,
+        enum_constants=enum_constants,
         constructors=constructors,
         methods=methods,
+        static_blocks=static_blocks,
         comment=comment,
         line_start=type_node.start_point.row + 1,
         line_end=type_node.end_point.row + 1,

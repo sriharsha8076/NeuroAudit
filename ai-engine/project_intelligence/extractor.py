@@ -26,6 +26,14 @@ from project_intelligence.models import (
     ServiceInfo,
     UnitSignal,
 )
+from project_intelligence.semantics_extractor import (
+    extract_idempotency_links,
+    extract_invariant_rules_and_checks,
+    extract_ordering_facts,
+    extract_relationship_usages,
+    extract_state_machines_and_transitions,
+    extract_timezone_links,
+)
 from project_intelligence.units import (
     extract_unit_from_comment,
     extract_unit_from_name,
@@ -455,11 +463,12 @@ def _collect_unit_signals_for_class_and_method(
                 )
                 unit = normalize_unit(resolved_val)
                 if unit:
-                    # If the constructor sets a `unit` field, bind to the measured domain field.
+                    # If the constructor sets a `unit` or `*Unit` field, bind to the measured domain field.
                     arg_field_name = (
                         non_static_fields[idx] if idx < len(non_static_fields) else ""
                     )
-                    hint = "" if arg_field_name.lower() == "unit" else arg_field_name
+                    low_arg = arg_field_name.lower()
+                    hint = "" if (low_arg == "unit" or low_arg.endswith("unit")) else arg_field_name
                     target = match_field_for_unit(unit, field_names, hint_name=hint)
                     if target:
                         ev = ref_evs[0] if ref_evs else EvidenceSpan(
@@ -1080,6 +1089,23 @@ def extract_project_model(inventory: IngestionInventory) -> ProjectModel:
                 )
             )
 
+    timezone_links = extract_timezone_links(
+        event_links, kafka_producers, kafka_consumers, events, services_by_root
+    )
+    state_machines, observed_transitions = extract_state_machines_and_transitions(
+        services_by_root, kafka_producers, kafka_consumers, business_rules, events
+    )
+    ordering_rules, observed_emissions, consumer_ordering_checks = extract_ordering_facts(
+        services_by_root, kafka_producers, kafka_consumers, business_rules, events
+    )
+    idempotency_links = extract_idempotency_links(
+        event_links, kafka_producers, kafka_consumers, events, services_by_root
+    )
+    relationship_usages = extract_relationship_usages(services_by_root)
+    invariant_rules, invariant_checks = extract_invariant_rules_and_checks(
+        inventory, services_by_root, business_rules, kafka_consumers
+    )
+
     return ProjectModel(
         project_id=inventory.project_id,
         source_type=inventory.source_type,
@@ -1093,4 +1119,14 @@ def extract_project_model(inventory: IngestionInventory) -> ProjectModel:
         database_tables=database_tables,
         api_calls=api_calls,
         business_rules=business_rules,
+        timezone_links=timezone_links,
+        state_machines=state_machines,
+        observed_transitions=observed_transitions,
+        event_ordering_rules=ordering_rules,
+        observed_event_emissions=observed_emissions,
+        consumer_ordering_checks=consumer_ordering_checks,
+        idempotency_links=idempotency_links,
+        relationship_usages=relationship_usages,
+        invariant_rules=invariant_rules,
+        invariant_checks=invariant_checks,
     )
