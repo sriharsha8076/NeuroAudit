@@ -50,9 +50,7 @@ public class SettlementService {
         if (event == null || event.getEventId() == null || event.getEventId().isBlank()) {
             throw new IllegalArgumentException("eventId idempotency key is required");
         }
-        if (!processedIdempotencyKeys.add(event.getEventId())) {
-            return settlementsByPaymentId.get(event.getPaymentId());
-        }
+        // Buggy omission: processes duplicate payment.captured events without deduplication.
 
         // Settlement interprets amount in paise and capturedAt in UTC.
         BigDecimal amountPaise = event.getAmount();
@@ -85,9 +83,7 @@ public class SettlementService {
         if (event == null || event.getEventId() == null || event.getEventId().isBlank()) {
             throw new IllegalArgumentException("eventId idempotency key is required");
         }
-        if (!processedIdempotencyKeys.add(event.getEventId())) {
-            return settlementsByPaymentId.get(event.getPaymentId());
-        }
+        // Buggy omission: processes duplicate payment.captured events without deduplication.
 
         SettlementRecord existing = settlementsByPaymentId.get(event.getPaymentId());
         if (existing == null) {
