@@ -37,7 +37,7 @@ class ChargingEventProducerTest {
     }
 
     @Test
-    void publishEnergyConsumedEmitsEventInKilowattHours() {
+    void publishEnergyConsumedEmitsEventInWattHours() {
         EnergyConsumedEvent result = producer.publishEnergyConsumed(
                 "ST-01",
                 "SESS-25",
@@ -56,8 +56,8 @@ class ChargingEventProducerTest {
         assertThat(sent).isEqualTo(result);
         assertThat(sent.getStationId()).isEqualTo("ST-01");
         assertThat(sent.getSessionId()).isEqualTo("SESS-25");
-        assertThat(sent.getEnergy()).isEqualByComparingTo("25");
-        assertThat(sent.getUnit()).isEqualTo("kWh");
+        assertThat(sent.getEnergy()).isEqualByComparingTo("25000");
+        assertThat(sent.getUnit()).isEqualTo("Wh");
         assertThat(sent.getTimestamp()).isEqualTo(FIXED_NOW);
     }
 

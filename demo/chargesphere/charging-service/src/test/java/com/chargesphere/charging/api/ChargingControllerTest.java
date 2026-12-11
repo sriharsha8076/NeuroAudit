@@ -31,8 +31,8 @@ class ChargingControllerTest {
         EnergyConsumedEvent event = new EnergyConsumedEvent(
                 "ST-01",
                 "SESS-25",
-                new BigDecimal("25"),
-                "kWh",
+                new BigDecimal("25000"),
+                "Wh",
                 Instant.parse("2026-12-11T10:00:00Z")
         );
         when(chargingEventProducer.publishEnergyConsumed(
@@ -51,8 +51,8 @@ class ChargingControllerTest {
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.stationId").value("ST-01"))
                 .andExpect(jsonPath("$.sessionId").value("SESS-25"))
-                .andExpect(jsonPath("$.energy").value(25))
-                .andExpect(jsonPath("$.unit").value("kWh"));
+                .andExpect(jsonPath("$.energy").value(25000))
+                .andExpect(jsonPath("$.unit").value("Wh"));
     }
 
     @Test
@@ -68,6 +68,6 @@ class ChargingControllerTest {
         mockMvc.perform(get("/api/charging/health"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.service").value("charging-service"))
-                .andExpect(jsonPath("$.unit").value("kWh"));
+                .andExpect(jsonPath("$.unit").value("Wh"));
     }
 }

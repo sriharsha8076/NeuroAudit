@@ -11,7 +11,7 @@ public class EnergyConsumedEvent {
 
     private String stationId;
     private String sessionId;
-    /** Energy delivered during the charging session in kWh. */
+    /** Energy delivered during the charging session in Wh. */
     private BigDecimal energy;
     private String unit;
     private Instant timestamp;

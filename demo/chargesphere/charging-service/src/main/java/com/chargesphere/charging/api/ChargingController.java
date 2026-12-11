@@ -41,7 +41,7 @@ public class ChargingController {
         return Map.of(
                 "service", "charging-service",
                 "status", "UP",
-                "unit", ChargingEventProducer.ENERGY_UNIT_KWH
+                "unit", ChargingEventProducer.ENERGY_UNIT_WH
         );
     }
 }

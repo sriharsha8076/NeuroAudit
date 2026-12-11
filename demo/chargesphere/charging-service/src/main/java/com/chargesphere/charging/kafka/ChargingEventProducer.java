@@ -19,7 +19,8 @@ public class ChargingEventProducer {
 
     private static final Logger log = LoggerFactory.getLogger(ChargingEventProducer.class);
 
-    public static final String ENERGY_UNIT_KWH = "kWh";
+    public static final String ENERGY_UNIT_WH = "Wh";
+    private static final BigDecimal WH_PER_KWH = new BigDecimal("1000");
 
     private final KafkaTemplate<String, EnergyConsumedEvent> kafkaTemplate;
     private final String topic;
@@ -58,11 +59,13 @@ public class ChargingEventProducer {
             throw new IllegalArgumentException("energy must be non-negative");
         }
 
+        // Convert incoming kWh session reading to Wh for telemetry emission.
+        BigDecimal energyWh = energy.multiply(WH_PER_KWH);
         EnergyConsumedEvent event = new EnergyConsumedEvent(
                 stationId,
                 sessionId,
-                energy,
-                ENERGY_UNIT_KWH,
+                energyWh,
+                ENERGY_UNIT_WH,
                 Instant.now(clock)
         );
 
