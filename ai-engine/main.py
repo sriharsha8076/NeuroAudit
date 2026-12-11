@@ -22,6 +22,12 @@ from ingestion.ingestor import (
 )
 from project_intelligence import ProjectModel, extract_project_model
 from retrieval import HybridRetriever, RagQueryResponse, RetrievalFilters
+from test_generation import (
+    GeneratedRegressionTest,
+    SandboxExecutionResult,
+    execute_finding_in_zip_sandbox,
+    generate_regression_test,
+)
 
 app = FastAPI(
     title="NeuroAudit AI Engine",
@@ -68,6 +74,20 @@ class InvestigateRequest(BaseModel):
 
     project_id: str = Field(..., min_length=1)
     finding: CandidateFinding
+
+
+class GenerateTestRequest(BaseModel):
+    """Payload to generate a regression test for a CandidateFinding."""
+
+    finding: CandidateFinding
+    project_model: ProjectModel | None = None
+
+
+class SandboxExecuteResponse(BaseModel):
+    """Combined generated regression test and sandbox execution verdict."""
+
+    test: GeneratedRegressionTest
+    execution: SandboxExecutionResult
 
 
 def get_llm_dependency(settings: Settings = Depends(get_settings)) -> LLMClient:
@@ -277,3 +297,43 @@ def investigate_finding_endpoint(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=str(exc),
         ) from exc
+
+
+@app.post("/tests/generate", response_model=GeneratedRegressionTest)
+def generate_test_endpoint(request: GenerateTestRequest) -> GeneratedRegressionTest:
+    """Generate JUnit 5 + sandbox contract regression tests for a finding."""
+    return generate_regression_test(request.finding, project_model=request.project_model)
+
+
+@app.post("/tests/execute-zip", response_model=SandboxExecuteResponse)
+async def execute_test_zip_endpoint(
+    file: UploadFile = File(...),
+    finding_json: str = Form(...),
+    settings: Settings = Depends(get_settings),
+) -> SandboxExecuteResponse:
+    """Run generated verification test against a read-only ZIP copy inside Docker sandbox."""
+    filename = file.filename or "upload.zip"
+    if not filename.lower().endswith(".zip"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Uploaded file must be a .zip archive",
+        )
+    try:
+        finding = CandidateFinding.model_validate_json(finding_json)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid finding_json: {exc}",
+        ) from exc
+
+    payload = await file.read()
+    try:
+        test, execution = execute_finding_in_zip_sandbox(
+            payload, finding, settings=settings
+        )
+    except IngestionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+    return SandboxExecuteResponse(test=test, execution=execution)

@@ -59,11 +59,12 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done (with date and commit hash).
   - **CHECK:** schema-valid diagnosis for the demo bug; injected malicious comment in a test repo does not change output; unit tests with mocked LLM pass.
   - **STATUS:** Done on `2026-12-11` | Commit: see `git log -1` for `[S08]`.
 
-- [ ] **S09** Test generation + sandbox: generate a regression test (JUnit for the Java
+- [x] **S09** Test generation + sandbox: generate a regression test (JUnit for the Java
   consumer, or pytest contract test) reproducing the Wh/kWh issue; run inside
   a disposable resource-limited Docker container (no network). Result sets
   finding to VERIFIED (test reproduces) or SUSPECTED (does not).
   - **CHECK:** bug branch -> VERIFIED; correct version -> no finding; sandbox flags verified.
+  - **STATUS:** Done on `2026-12-11` | Commit: see `git log -1` for `[S09]`.
 
 - [ ] **S10** Spring Boot backend: Flyway schema (all tables), register/login with JWT,
   project CRUD, ZIP upload, async analysis jobs (status polling) calling the

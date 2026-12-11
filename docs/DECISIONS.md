@@ -65,3 +65,9 @@
 - **Step:** S08
 - **Decision:** Use the official `google-genai` SDK with Pydantic `DiagnosisOutput` schema enforcement, delimit all repository context inside `<<<UNTRUSTED_EVIDENCE_DATA>>>` after escaping/neutralizing injection directives (`prompt_guard.py`), and enforce strict span containment (`ev_start <= citation.line_start <= citation.line_end <= ev_end`) against retrieved chunks and finding evidence (`citation_validator.py`).
 - **Reason:** Combining input sanitization + explicit delimiter isolation with deterministic post-LLM schema and line-span verification prevents untrusted repository comments from hijacking diagnoses and ensures uncited or hallucinated file/line claims are rejected before surfacing results.
+
+## D12 — Dual test generation (JUnit 5 + sandboxed pytest contract) in a hardened `--network=none` Alpine container
+- **Date:** 2026-12-11
+- **Step:** S09
+- **Decision:** Generate both a developer-facing JUnit 5 regression test (`UnitMismatchRegressionTest.java`) and an executable `pytest` contract verification test (`test_unit_mismatch_contract.py`) that runs inside a dedicated `neuroaudit-sandbox:latest` container (`--rm --network=none --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m --cpus 1.0 --memory 512m --pids-limit 128 --cap-drop=ALL --security-opt=no-new-privileges:true`) with the sanitized repository copy mounted `:ro`.
+- **Reason:** Running `mvn test` inside a `--network=none` sandbox fails on arbitrary uploaded Java repositories lacking pre-cached Maven dependencies, whereas a self-contained Alpine `pytest` contract test evaluates the actual read-only mounted repository code deterministically in ~2 seconds with strict network/filesystem/process isolation.

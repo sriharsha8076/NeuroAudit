@@ -1,0 +1,8 @@
+FROM python:3.12-alpine
+
+RUN pip install --no-cache-dir pytest==8.3.5 pyyaml==6.0.2 \
+    && adduser -D -u 10001 sandboxuser
+
+USER sandboxuser
+WORKDIR /workspace
+ENTRYPOINT ["pytest", "-v", "--tb=short", "-o", "cache_dir=/tmp/pytest_cache"]

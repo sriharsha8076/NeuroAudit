@@ -45,6 +45,10 @@ class Settings(BaseSettings):
     git_clone_timeout_seconds: int = Field(
         default=60, alias="GIT_CLONE_TIMEOUT_SECONDS"
     )
+    sandbox_image: str = Field(default="neuroaudit-sandbox:latest", alias="SANDBOX_IMAGE")
+    sandbox_timeout_seconds: int = Field(default=60, alias="SANDBOX_TIMEOUT_SECONDS")
+    sandbox_memory_limit: str = Field(default="512m", alias="SANDBOX_MEMORY_LIMIT")
+    sandbox_cpu_limit: str = Field(default="1.0", alias="SANDBOX_CPU_LIMIT")
 
 
 @lru_cache(maxsize=1)
