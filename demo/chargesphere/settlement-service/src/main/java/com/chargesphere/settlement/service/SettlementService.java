@@ -60,9 +60,7 @@ public class SettlementService {
             throw new IllegalArgumentException("amount must be non-negative");
         }
 
-        PaymentStatus currentStatus = PaymentStatus.valueOf(event.getStatus());
-        validateTransition(currentStatus, PaymentStatus.SETTLED);
-
+        // Buggy shortcut: skips validateTransition and settles uncaptured events directly.
         Instant settledAtUtc = Instant.parse(event.getCapturedAt()).atOffset(ZoneOffset.UTC).toInstant();
         SettlementRecord record = new SettlementRecord(
                 "SET-" + event.getPaymentId(),

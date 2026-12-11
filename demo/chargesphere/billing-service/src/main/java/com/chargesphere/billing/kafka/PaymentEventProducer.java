@@ -68,7 +68,7 @@ public class PaymentEventProducer {
                 record.stationId(),
                 amountPaise,
                 CURRENCY_UNIT_PAISE,
-                "CAPTURED",
+                "INITIATED",
                 1,
                 capturedAtUtc,
                 EXPECTED_TIMEZONE);
