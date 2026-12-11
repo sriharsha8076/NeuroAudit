@@ -71,3 +71,9 @@
 - **Step:** S09
 - **Decision:** Generate both a developer-facing JUnit 5 regression test (`UnitMismatchRegressionTest.java`) and an executable `pytest` contract verification test (`test_unit_mismatch_contract.py`) that runs inside a dedicated `neuroaudit-sandbox:latest` container (`--rm --network=none --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m --cpus 1.0 --memory 512m --pids-limit 128 --cap-drop=ALL --security-opt=no-new-privileges:true`) with the sanitized repository copy mounted `:ro`.
 - **Reason:** Running `mvn test` inside a `--network=none` sandbox fails on arbitrary uploaded Java repositories lacking pre-cached Maven dependencies, whereas a self-contained Alpine `pytest` contract test evaluates the actual read-only mounted repository code deterministically in ~2 seconds with strict network/filesystem/process isolation.
+
+## D13 — Non-blocking async job dispatch, resilient LLM fallback, and Testcontainers 1.21.4
+- **Date:** 2026-12-11
+- **Step:** S10
+- **Decision:** Persist `PENDING` analysis jobs in a committed transaction before dispatching `@Async("analysisTaskExecutor")` execution, treat optional RAG/Gemini `/investigate` failures (e.g. `503` missing API key) as non-fatal job warnings while preserving deterministic `CANDIDATE` findings, and override `<testcontainers.version>` to `1.21.4` in `backend/neuroaudit-api/pom.xml`.
+- **Reason:** Committing the `PENDING` row before asynchronous dispatch avoids worker race conditions while keeping `POST /api/projects/{id}/analyze` non-blocking (`202 Accepted`); degrading gracefully on optional LLM/RAG enrichment keeps deterministic detection and sandbox verification usable even without live Gemini credentials; and Testcontainers `1.21.4` upgrades `docker-java` so integration tests run cleanly against Docker Engine 29+ (minimum API `1.40`).

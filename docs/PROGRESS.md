@@ -64,12 +64,13 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done (with date and commit hash).
   a disposable resource-limited Docker container (no network). Result sets
   finding to VERIFIED (test reproduces) or SUSPECTED (does not).
   - **CHECK:** bug branch -> VERIFIED; correct version -> no finding; sandbox flags verified.
-  - **STATUS:** Done on `2026-12-11` | Commit: see `git log -1` for `[S09]`.
+  - **STATUS:** Done on `2026-12-11` | Commit: `be7350f`
 
-- [ ] **S10** Spring Boot backend: Flyway schema (all tables), register/login with JWT,
+- [x] **S10** Spring Boot backend: Flyway schema (all tables), register/login with JWT,
   project CRUD, ZIP upload, async analysis jobs (status polling) calling the
   AI engine, findings/evidence/tests endpoints, per-user authorization.
   - **CHECK:** integration tests (Testcontainers) cover full API flow; another user cannot access my project.
+  - **STATUS:** Done on `2026-12-11` | Commit: see `git log -1` for `[S10]`.
 
 - [ ] **S11** React dashboard: login, project upload, analysis status, findings list with
   severity and status badges, evidence viewer (file + highlighted lines),
