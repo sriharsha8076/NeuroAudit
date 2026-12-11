@@ -72,7 +72,7 @@ class RetrievalFilters(BaseModel):
 
 
 class RetrievedChunk(BaseModel):
-    """Hybrid search result combining Qdrant dense and BM25 sparse rankings via RRF."""
+    """Hybrid search result combining Qdrant dense, BM25 sparse, and optional cross-encoder reranking."""
 
     chunk: DocumentChunk
     score: float
@@ -80,6 +80,7 @@ class RetrievedChunk(BaseModel):
     bm25_rank: int | None = None
     dense_score: float | None = None
     bm25_score: float | None = None
+    rerank_score: float | None = None
 
 
 class RouteDecision(BaseModel):
@@ -92,8 +93,34 @@ class RouteDecision(BaseModel):
     reasons: dict[PipelineKind, str] = Field(default_factory=dict)
 
 
+class QueryRewriteResult(BaseModel):
+    """Result of rewriting an analytical query or finding into focused search queries."""
+
+    original_query: str
+    rewritten_queries: list[str]
+    applied_expansions: list[str] = Field(default_factory=list)
+
+
+class CompressedContextItem(BaseModel):
+    """Line-preserving compressed excerpt extracted from a retrieved chunk."""
+
+    chunk_id: str
+    pipeline: PipelineKind
+    service: str
+    file_path: str
+    symbol_name: str | None = None
+    score: float
+    original_line_start: int
+    original_line_end: int
+    compressed_line_start: int
+    compressed_line_end: int
+    compressed_text: str
+    original_chars: int
+    compressed_chars: int
+
+
 class RagQueryResponse(BaseModel):
-    """API response wrapper for hybrid RRF, 5-pipeline routed, and graph-assisted RAG search."""
+    """API response wrapper for hybrid RRF, 5-pipeline routed, reranked, and compressed RAG search."""
 
     project_id: str
     query: str
@@ -102,3 +129,6 @@ class RagQueryResponse(BaseModel):
     route: RouteDecision | None = None
     pipeline_hits: dict[str, int] = Field(default_factory=dict)
     graph_expansion: GraphExpansionResult | None = None
+    rewrite: QueryRewriteResult | None = None
+    compressed_context: list[CompressedContextItem] = Field(default_factory=list)
+    compression_ratio: float | None = None

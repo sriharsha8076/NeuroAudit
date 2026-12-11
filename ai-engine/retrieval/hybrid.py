@@ -11,16 +11,21 @@ from graph.models import GraphExpansionResult
 from graph.neo4j_store import KnowledgeGraphStore
 from ingestion.ingestor import IngestionInventory
 from project_intelligence.models import ProjectModel
+from retrieval.advanced import AdvancedRagPipeline
 from retrieval.bm25_index import BM25Index
 from retrieval.chunker import chunk_inventory, incident_to_chunk
+from retrieval.compressor import ContextualCompressor
 from retrieval.models import (
     DocumentChunk,
     HistoricalIncident,
+    RagQueryResponse,
     RetrievalFilters,
     RetrievedChunk,
     RouteDecision,
 )
 from retrieval.pipelines import FivePipelineRagEngine
+from retrieval.reranker import Reranker, get_reranker
+from retrieval.rewriter import RagQueryRewriter
 from retrieval.router import RagPipelineRouter
 from retrieval.vector_store import QdrantVectorStore
 
@@ -35,6 +40,9 @@ class HybridRetriever:
         vector_store: QdrantVectorStore | None = None,
         bm25_index: BM25Index | None = None,
         graph_store: KnowledgeGraphStore | None = None,
+        reranker: Reranker | None = None,
+        query_rewriter: RagQueryRewriter | None = None,
+        compressor: ContextualCompressor | None = None,
         settings: Settings | None = None,
     ) -> None:
         cfg = settings or get_settings()
@@ -45,6 +53,9 @@ class HybridRetriever:
         self.bm25_index = bm25_index or BM25Index()
         self.graph_store = graph_store or KnowledgeGraphStore(settings=cfg)
         self.router = RagPipelineRouter()
+        self.reranker = reranker or get_reranker(cfg)
+        self.query_rewriter = query_rewriter or RagQueryRewriter()
+        self.compressor = compressor or ContextualCompressor()
 
     def index_project(
         self,
@@ -286,4 +297,34 @@ class HybridRetriever:
             finding_category=finding_category,
             expand_graph=expand_graph,
             rrf_k=rrf_k,
+        )
+
+    def search_advanced(
+        self,
+        project_id: str,
+        query: str,
+        *,
+        top_k: int = 5,
+        candidate_k: int = 12,
+        filters: RetrievalFilters | None = None,
+        finding_category: str | None = None,
+        use_router: bool = True,
+        expand_graph: bool = False,
+        rewrite: bool = True,
+        rerank: bool = True,
+        compress: bool = True,
+    ) -> RagQueryResponse:
+        """Run S16 pipeline: query rewriting -> routed retrieval -> cross-encoder rerank -> compression."""
+        return AdvancedRagPipeline(self).run(
+            project_id,
+            query,
+            top_k=top_k,
+            candidate_k=candidate_k,
+            filters=filters,
+            finding_category=finding_category,
+            use_router=use_router,
+            expand_graph=expand_graph,
+            rewrite=rewrite,
+            rerank=rerank,
+            compress=compress,
         )

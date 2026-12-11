@@ -106,8 +106,9 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done (with date and commit hash).
   - **CHECK:** router routes queries to the intended pipelines and retrieval tests pass.
   - **STATUS:** Done on `2026-12-11` | Commit: see `git log -1` for `[S15]`.
 
-- [ ] **S16** Cross-encoder reranker, query rewriting, contextual compression.
+- [x] **S16** Cross-encoder reranker, query rewriting, contextual compression.
   - **CHECK:** retrieval pipeline tests verify reranking, query rewriting, and compression behavior.
+  - **STATUS:** Done on `2026-12-11` | Commit: see `git log -1` for `[S16]`.
 
 - [ ] **S17** LangGraph investigation agent: detect -> rewrite -> retrieve -> expand graph
   -> rerank -> diagnose -> generate test -> verify, with state, retries, and trace.

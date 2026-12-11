@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     qdrant_location: str = Field(default=":memory:", alias="QDRANT_LOCATION")
     embedding_model: str = Field(default="BAAI/bge-m3", alias="EMBEDDING_MODEL")
     embedding_backend: str = Field(default="auto", alias="EMBEDDING_BACKEND")
+    reranker_model: str = Field(default="BAAI/bge-reranker-base", alias="RERANKER_MODEL")
+    reranker_backend: str = Field(default="auto", alias="RERANKER_BACKEND")
     neo4j_uri: str = Field(default="bolt://localhost:7687", alias="NEO4J_URI")
     neo4j_user: str = Field(default="neo4j", alias="NEO4J_USER")
     neo4j_password: str = Field(default="changeme_neo4j_password", alias="NEO4J_PASSWORD")

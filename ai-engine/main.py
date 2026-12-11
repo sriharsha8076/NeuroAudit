@@ -33,10 +33,14 @@ from retrieval import (
     HistoricalIncident,
     HybridRetriever,
     PipelineKind,
+    QueryRewriteResult,
     RagPipelineRouter,
     RagQueryResponse,
+    RagQueryRewriter,
+    Reranker,
     RetrievalFilters,
     RouteDecision,
+    get_reranker,
 )
 from test_generation import (
     GeneratedRegressionTest,
@@ -77,7 +81,7 @@ class RagIndexResponse(BaseModel):
 
 
 class RagQueryRequest(BaseModel):
-    """Query payload for hybrid RRF, 5-pipeline routed, and optional graph-assisted RAG search."""
+    """Query payload for hybrid RRF, 5-pipeline routed, reranked, and compressed RAG search."""
 
     project_id: str = Field(..., min_length=1)
     query: str = Field(..., min_length=1)
@@ -86,6 +90,34 @@ class RagQueryRequest(BaseModel):
     expand_graph: bool = False
     use_router: bool = True
     finding_category: str | None = None
+    rewrite: bool = False
+    rerank: bool = False
+    compress: bool = False
+
+
+class AdvancedRagQueryRequest(BaseModel):
+    """Query payload executing full S16 pipeline (rewrite -> route -> rerank -> compress)."""
+
+    project_id: str = Field(..., min_length=1)
+    query: str = Field(..., min_length=1)
+    top_k: int = Field(default=5, ge=1, le=50)
+    candidate_k: int = Field(default=12, ge=1, le=50)
+    filters: RetrievalFilters | None = None
+    expand_graph: bool = True
+    use_router: bool = True
+    finding_category: str | None = None
+    rewrite: bool = True
+    rerank: bool = True
+    compress: bool = True
+
+
+class QueryRewriteRequest(BaseModel):
+    """Payload to inspect S16 query rewriting."""
+
+    query: str = Field(..., min_length=1)
+    service: str | None = None
+    event: str | None = None
+    field: str | None = None
 
 
 class RouteQueryRequest(BaseModel):
@@ -149,9 +181,19 @@ def get_graph_store() -> KnowledgeGraphStore:
 
 
 @lru_cache(maxsize=1)
+def get_reranker_dependency() -> Reranker:
+    """Return shared cross-encoder Reranker configured from environment settings."""
+    return get_reranker(get_settings())
+
+
+@lru_cache(maxsize=1)
 def get_hybrid_retriever() -> HybridRetriever:
     """Return shared HybridRetriever instance configured from environment settings."""
-    return HybridRetriever(settings=get_settings(), graph_store=get_graph_store())
+    return HybridRetriever(
+        settings=get_settings(),
+        graph_store=get_graph_store(),
+        reranker=get_reranker_dependency(),
+    )
 
 
 @app.get("/health", response_model=HealthResponse)
@@ -332,12 +374,37 @@ def rag_index_incidents_endpoint(
     )
 
 
+@app.post("/rag/rewrite", response_model=QueryRewriteResult)
+def rag_rewrite_endpoint(request: QueryRewriteRequest) -> QueryRewriteResult:
+    """Rewrite an analytical query into domain-normalized, code, and contract search queries."""
+    return RagQueryRewriter().rewrite_query(
+        request.query,
+        service=request.service,
+        event=request.event,
+        field=request.field,
+    )
+
+
 @app.post("/rag/query", response_model=RagQueryResponse)
 def rag_query_endpoint(
     request: RagQueryRequest,
     retriever: HybridRetriever = Depends(get_hybrid_retriever),
 ) -> RagQueryResponse:
-    """Run hybrid Qdrant + BM25 RRF retrieval with 5-pipeline routing scoped to project_id."""
+    """Run hybrid RRF retrieval with optional 5-pipeline routing, reranking, and compression."""
+    if request.rewrite or request.rerank or request.compress:
+        return retriever.search_advanced(
+            request.project_id,
+            request.query,
+            top_k=request.top_k,
+            filters=request.filters,
+            finding_category=request.finding_category,
+            use_router=request.use_router,
+            expand_graph=request.expand_graph,
+            rewrite=request.rewrite,
+            rerank=request.rerank,
+            compress=request.compress,
+        )
+
     route: RouteDecision | None = None
     pipeline_hits: dict[str, int] = {}
     graph_expansion = None
@@ -373,6 +440,27 @@ def rag_query_endpoint(
         route=route,
         pipeline_hits=pipeline_hits,
         graph_expansion=graph_expansion,
+    )
+
+
+@app.post("/rag/advanced-query", response_model=RagQueryResponse)
+def rag_advanced_query_endpoint(
+    request: AdvancedRagQueryRequest,
+    retriever: HybridRetriever = Depends(get_hybrid_retriever),
+) -> RagQueryResponse:
+    """Execute S16 RAG pipeline: query rewrite -> 5-pipeline route -> cross-encoder rerank -> compression."""
+    return retriever.search_advanced(
+        request.project_id,
+        request.query,
+        top_k=request.top_k,
+        candidate_k=request.candidate_k,
+        filters=request.filters,
+        finding_category=request.finding_category,
+        use_router=request.use_router,
+        expand_graph=request.expand_graph,
+        rewrite=request.rewrite,
+        rerank=request.rerank,
+        compress=request.compress,
     )
 
 

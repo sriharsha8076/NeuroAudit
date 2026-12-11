@@ -16,15 +16,16 @@
   - `S12` (`008adb5`, tagged `v0.1.0`) — Full-platform `docker-compose.yml`, service Dockerfiles (`ai-engine/Dockerfile`, `backend/neuroaudit-api/Dockerfile`, `frontend/Dockerfile` + `nginx.conf`), `sandbox-builder`, DooD host bind-mount resolution, `scripts/demo_mvp.py`, `docs/screenshots/`, and polished `README.md` (Phase 1 MVP complete).
   - `S13` (`d23153c`; bug branches off `5ed7149`) — Extended `demo/chargesphere/` with `settlement-service`, payment/refund Kafka events, and `docs/domain-rules.md`; extended Java AST/model extraction (`semantics_extractor.py`) and added deterministic `S13a..S13g` detectors (`CURRENCY_MISMATCH`, `TIMEZONE_MISMATCH`, `STATE_TRANSITION_MISMATCH`, `EVENT_ORDERING_VIOLATION`, `IDEMPOTENCY_MISSING`, `RELATIONSHIP_MISMATCH`, `INVARIANT_VIOLATION`) verified with positive (`bug/*` branches) and negative (`main` + rule unit tests) suites (`47 passed`).
   - `S14` (`aa18bce`) — Neo4j knowledge graph (`ai-engine/graph/`: `Service`, `Event`, `Field`, `Unit`, `DatabaseTable`, `API`, `Rule`), strict `project_id` Cypher isolation, multi-hop impact analysis (`/graph/build/*`, `/graph/{project_id}`, `/graph/impact`), and graph-assisted RRF retrieval (`HybridRetriever.search_with_graph`, `/rag/query?expand_graph=true`), verified against both mocked/unit suites (`52 passed`) and live `neo4j:5.25-community` container (`58` nodes, `100` edges).
-  - `S15` (see `[S15]` commit) — Five RAG pipelines (`Code`, `Contract`, `Business`, `Historical`, `Lineage`) via shared `ScopedRagPipeline` + `FivePipelineRagEngine`, deterministic `RagPipelineRouter` (`/rag/route`), lineage chunk synthesis, and non-destructive historical incident indexing (`/rag/index/incidents`, `/rag/query` routed mode) (`56 passed`).
-- **Current Phase:** Phase 2 — Depth (`S15` Complete -> Next `S16`)
+  - `S15` (`bed75d4`) — Five RAG pipelines (`Code`, `Contract`, `Business`, `Historical`, `Lineage`) via shared `ScopedRagPipeline` + `FivePipelineRagEngine`, deterministic `RagPipelineRouter` (`/rag/route`), lineage chunk synthesis, and non-destructive historical incident indexing (`/rag/index/incidents`, `/rag/query` routed mode) (`56 passed`).
+  - `S16` (see `[S16]` commit) — Cross-encoder reranker (`BgeCrossEncoderReranker` for `BAAI/bge-reranker-base` + `LocalCrossEncoderReranker`), multi-angle domain `RagQueryRewriter`, line-preserving `ContextualCompressor`, and integrated `AdvancedRagPipeline` (`/rag/rewrite`, `/rag/advanced-query`, flags on `/rag/query`) (`61 passed`).
+- **Current Phase:** Phase 2 — Depth (`S16` Complete -> Next `S17`)
 - **Active Branch:** `main` (flagged bug branches on `origin`: `bug/unit-mismatch`, `bug/currency-mismatch`, `bug/timezone-mismatch`, `bug/state-transition`, `bug/event-ordering`, `bug/duplicate-idempotency`, `bug/relationship-mismatch`, `bug/business-invariant`)
 - **Remote:** `origin` -> `https://github.com/sriharsha8076/NeuroAudit.git`
 
 ## Exact Next Action
-Execute **Step S16 (Phase 2 — Depth)**:
-- Implement cross-encoder reranker (`bge-reranker` / deterministic lightweight fallback adapter), query rewriting, and contextual compression.
-- Verify retrieval pipeline tests covering reranking, query rewriting, and contextual compression behavior.
+Execute **Step S17 (Phase 2 — Depth)**:
+- Implement the **LangGraph investigation agent**: `detect -> rewrite -> retrieve -> expand graph -> rerank -> diagnose -> generate test -> verify`, with typed state, retry handling on citation/validation or test failures, and step-by-step execution trace.
+- Add end-to-end tests verifying workflow state, recorded execution trace, and retry handling.
 
 ## How to Run (Current State — S12 / v0.1.0 Done)
 - Start full containerized platform (`docker desktop start` in the same PowerShell session first on Windows):
@@ -40,7 +41,7 @@ Execute **Step S16 (Phase 2 — Depth)**:
   ```
 - Run component test suites:
   - `cd demo\chargesphere; .\mvnw.cmd test` (passes across `charging-service`, `billing-service`, and `settlement-service`)
-  - `cd ai-engine; .\.venv\Scripts\python.exe -m pytest -v` (`56 passed`, incl. `S13a..S13g`, S14 Neo4j/impact/graph-RAG, S15 five-pipeline routing, and live Docker sandbox)
+  - `cd ai-engine; .\.venv\Scripts\python.exe -m pytest -v` (`61 passed`, incl. `S13a..S13g`, S14 Neo4j/impact/graph-RAG, S15 five-pipeline routing, S16 reranker/rewriting/compression, and live Docker sandbox)
   - `cd backend\neuroaudit-api; .\mvnw.cmd test` (`2 passed` Testcontainers integration suite)
   - `cd frontend; npm test; npm run build` (`1 passed` + `vite build`)
 
@@ -54,4 +55,4 @@ See [`.env.example`](../.env.example). Optional `GEMINI_API_KEY` enables LLM dia
 - `mvn` is not on global PATH; use Maven Wrapper (`mvnw.cmd` / `./mvnw`) for Java builds.
 
 ## Last Passing Check Command
-- `docker desktop start; cd ai-engine; .\.venv\Scripts\python.exe -m pytest -v` — **`56 passed in 53.52s`** (`0` failed, `0` skipped, including `test_five_rag_pipelines.py`, `test_knowledge_graph.py`, `test_s13_detectors.py`, and live `neuroaudit-sandbox:latest` verification).
+- `docker desktop start; cd ai-engine; .\.venv\Scripts\python.exe -m pytest -v` — **`61 passed in 81.34s`** (`0` failed, `0` skipped, including `test_rerank_rewrite_compress.py`, `test_five_rag_pipelines.py`, `test_knowledge_graph.py`, `test_s13_detectors.py`, and live `neuroaudit-sandbox:latest` verification).
