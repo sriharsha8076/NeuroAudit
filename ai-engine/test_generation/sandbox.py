@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 import os
 from pathlib import Path
 import shutil
+import socket
 import subprocess
 import tempfile
 import time
@@ -18,6 +20,58 @@ from test_generation.generator import generate_regression_test
 from test_generation.models import GeneratedRegressionTest, SandboxExecutionResult
 
 
+@lru_cache(maxsize=4)
+def _detect_container_mount_source(container_workspace: str) -> str:
+    """Resolve host mount source path when running ai-engine inside a container (DooD)."""
+    if not Path("/.dockerenv").exists():
+        return ""
+    hostname = socket.gethostname().strip()
+    if not hostname:
+        return ""
+    try:
+        proc = subprocess.run(
+            [
+                "docker",
+                "inspect",
+                "--format",
+                "{{range .Mounts}}{{println .Destination \"|\" .Source}}{{end}}",
+                hostname,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+    except OSError:
+        return ""
+    if proc.returncode != 0:
+        return ""
+    target = container_workspace.rstrip("/")
+    for line in proc.stdout.splitlines():
+        if "|" not in line:
+            continue
+        dest, src = (part.strip() for part in line.split("|", 1))
+        if dest.rstrip("/") == target and src:
+            return src
+    return ""
+
+
+def resolve_host_mount_path(container_path: Path, settings: Settings) -> str:
+    """Translate container workspace paths to host Docker daemon paths when needed."""
+    resolved = container_path.resolve()
+    host_root = settings.sandbox_host_workspace_root.strip() or _detect_container_mount_source(
+        str(settings.workspace_root)
+    )
+    if not host_root:
+        return str(resolved)
+    try:
+        rel = resolved.relative_to(settings.workspace_root.resolve()).as_posix()
+    except ValueError:
+        return str(resolved)
+    base = host_root.rstrip("/\\")
+    return f"{base}/{rel}" if rel and rel != "." else base
+
+
 def build_docker_run_command(
     repo_dir: Path,
     test_dir: Path,
@@ -25,6 +79,8 @@ def build_docker_run_command(
     settings: Settings,
 ) -> list[str]:
     """Build disposable, network-disabled, read-only, resource-limited docker run command."""
+    repo_mount = resolve_host_mount_path(repo_dir, settings)
+    test_mount = resolve_host_mount_path(test_dir, settings)
     return [
         "docker",
         "run",
@@ -42,9 +98,9 @@ def build_docker_run_command(
         "--cap-drop=ALL",
         "--security-opt=no-new-privileges:true",
         "-v",
-        f"{repo_dir.resolve()}:/workspace/repo:ro",
+        f"{repo_mount}:/workspace/repo:ro",
         "-v",
-        f"{test_dir.resolve()}:/workspace/tests:ro",
+        f"{test_mount}:/workspace/tests:ro",
         settings.sandbox_image,
         "-s",
         f"/workspace/tests/{test_filename}",

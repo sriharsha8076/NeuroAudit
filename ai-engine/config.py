@@ -49,6 +49,7 @@ class Settings(BaseSettings):
     sandbox_timeout_seconds: int = Field(default=60, alias="SANDBOX_TIMEOUT_SECONDS")
     sandbox_memory_limit: str = Field(default="512m", alias="SANDBOX_MEMORY_LIMIT")
     sandbox_cpu_limit: str = Field(default="1.0", alias="SANDBOX_CPU_LIMIT")
+    sandbox_host_workspace_root: str = Field(default="", alias="SANDBOX_HOST_WORKSPACE_ROOT")
 
 
 @lru_cache(maxsize=1)

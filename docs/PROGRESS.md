@@ -76,11 +76,12 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done (with date and commit hash).
   severity and status badges, evidence viewer (file + highlighted lines),
   diagnosis panel, generated test + execution result.
   - **CHECK:** manual walkthrough on demo project works; frontend build passes.
-  - **STATUS:** Done on `2026-12-11` | Commit: see `git log -1` for `[S11]`.
+  - **STATUS:** Done on `2026-12-11` | Commit: `100a266`
 
-- [ ] **S12** MVP end-to-end demo script + README with screenshots + `docker-compose up`
+- [x] **S12** MVP end-to-end demo script + README with screenshots + `docker-compose up`
   for the whole platform. Tag `v0.1.0`.
   - **CHECK:** fresh clone -> compose up -> upload demo bug ZIP -> VERIFIED finding on dashboard.
+  - **STATUS:** Done on `2026-12-11` | Commit: see `git log -1` for `[S12]` (tagged `v0.1.0`).
 
 ## PHASE 2: DEPTH
 

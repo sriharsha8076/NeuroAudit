@@ -25,6 +25,7 @@ export function EvidenceViewer({
   const [cache, setCache] = useState<Record<string, ProjectFileContentResponse>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const fetchedKeysRef = useRef<Set<string>>(new Set());
+  const codeScrollRef = useRef<HTMLDivElement | null>(null);
   const firstHighlightRef = useRef<HTMLDivElement | null>(null);
 
   const activeFilePath = target?.filePath ?? evidence[0]?.filePath ?? null;
@@ -52,8 +53,11 @@ export function EvidenceViewer({
   }, [projectId, activeFilePath, cacheKey]);
 
   useEffect(() => {
-    if (firstHighlightRef.current && typeof firstHighlightRef.current.scrollIntoView === 'function') {
-      firstHighlightRef.current.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const container = codeScrollRef.current;
+    const targetLine = firstHighlightRef.current;
+    if (container && targetLine) {
+      const offset = targetLine.offsetTop - container.offsetTop - container.clientHeight / 3;
+      container.scrollTop = Math.max(0, offset);
     }
   }, [activeFilePath, activeStart, fileData]);
 
@@ -74,7 +78,7 @@ export function EvidenceViewer({
       </div>
 
       {evidence.length > 0 && (
-        <div className="flex flex-wrap gap-2 border-b border-slate-800 bg-slate-950/60 px-4 py-2.5">
+        <div className="flex max-h-36 flex-wrap gap-2 overflow-y-auto border-b border-slate-800 bg-slate-950/60 px-4 py-2.5">
           {evidence.map((ev) => {
             const isSelected =
               activeFilePath === ev.filePath &&
@@ -125,7 +129,7 @@ export function EvidenceViewer({
         </div>
       )}
 
-      <div className="max-h-80 overflow-auto bg-slate-950 p-2 font-mono text-xs">
+      <div ref={codeScrollRef} className="max-h-80 overflow-auto bg-slate-950 p-2 font-mono text-xs">
         {loading && (
           <div className="px-4 py-8 text-center text-slate-400">Loading source lines...</div>
         )}

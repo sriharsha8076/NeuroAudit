@@ -17,6 +17,7 @@ from test_generation import (
     generate_regression_test,
     run_test_in_sandbox,
 )
+from test_generation.sandbox import build_docker_run_command
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEMO_CHARGESPHERE = REPO_ROOT / "demo" / "chargesphere"
@@ -203,3 +204,21 @@ def test_live_docker_sandbox_verifies_bug_branch_and_suspects_fixed_copy(tmp_pat
     )
     assert detect_ok.status_code == 200
     assert detect_ok.json()["findings"] == []
+
+
+def test_sandbox_host_mount_path_translation_for_containerized_ai_engine(tmp_path: Path) -> None:
+    ws_root = tmp_path / "workspaces"
+    repo_dir = ws_root / "run_1" / "repo"
+    test_dir = ws_root / "run_1" / "tests"
+    repo_dir.mkdir(parents=True)
+    test_dir.mkdir(parents=True)
+
+    settings = Settings(
+        AI_ENGINE_WORKSPACE_ROOT=ws_root,
+        SANDBOX_HOST_WORKSPACE_ROOT="/host/neuroaudit/workspaces",
+    )
+    cmd = build_docker_run_command(
+        repo_dir, test_dir, "test_unit_mismatch_contract.py", settings
+    )
+    assert "/host/neuroaudit/workspaces/run_1/repo:/workspace/repo:ro" in cmd
+    assert "/host/neuroaudit/workspaces/run_1/tests:/workspace/tests:ro" in cmd

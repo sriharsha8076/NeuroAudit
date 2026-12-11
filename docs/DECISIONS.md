@@ -83,3 +83,9 @@
 - **Step:** S11
 - **Decision:** Serve numbered source lines for uploaded ZIP archives through `GET /api/projects/{id}/file-content?path=...` backed by `SecretSanitizer` (blocking `.git`/`.env`/key files and traversal paths and redacting inline secrets before display), and configure Vite (`frontend/vite.config.ts`) to proxy `/api` to `http://localhost:8080` with `VITE_API_BASE_URL` override support.
 - **Reason:** Displaying file-and-line-highlighted evidence in the browser requires reading the exact source lines without exposing raw secrets or archive paths, while supporting both `VITE_API_BASE_URL` and relative `/api` keeps local Vite dev and upcoming containerized reverse-proxy deployments (`S12`) working seamlessly.
+
+## D15 — Containerized DooD sandbox mount auto-resolution, sandbox-builder init service, and bash Qdrant healthcheck
+- **Date:** 2026-12-11
+- **Step:** S12
+- **Decision:** Auto-resolve the host bind-mount source path in `ai-engine/test_generation/sandbox.py` (`resolve_host_mount_path`) via `SANDBOX_HOST_WORKSPACE_ROOT` or `docker inspect` when running inside a container (`/.dockerenv`), run a `sandbox-builder` one-shot service in `docker-compose.yml` to build `neuroaudit-sandbox:latest`, mount Kafka data at `/var/lib/kafka/data` (owned by `appuser`), and use a `bash /dev/tcp` healthcheck for `qdrant/qdrant:v1.12.1`.
+- **Reason:** When `ai-engine` runs in Docker Compose and launches sibling `--network=none --read-only` sandbox containers via `/var/run/docker.sock`, the Docker daemon resolves `-v` paths on the host rather than inside the `ai-engine` container; `sandbox-builder` guarantees `neuroaudit-sandbox:latest` exists on a fresh clone with zero manual pre-build steps; `/var/lib/kafka/data` avoids root-owned `/tmp/kraft-combined-logs` permission errors; and `qdrant/qdrant:v1.12.1` ships `bash` without `wget`/`curl`.

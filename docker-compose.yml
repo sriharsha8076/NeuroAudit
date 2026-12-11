@@ -25,7 +25,7 @@ services:
     volumes:
       - qdrant_data:/qdrant/storage
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:6333/readyz || exit 1"]
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333'"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -62,14 +62,110 @@ services:
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
-      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
+      KAFKA_LOG_DIRS: /var/lib/kafka/data/kraft-combined-logs
     volumes:
-      - kafka_data:/tmp/kraft-combined-logs
+      - kafka_data:/var/lib/kafka/data
 
-  # Application services (neuroaudit-api, ai-engine, frontend) will be wired in S10-S12.
+  sandbox-builder:
+    build:
+      context: ./ai-engine/test_generation
+      dockerfile: Dockerfile.sandbox
+    image: ${SANDBOX_IMAGE:-neuroaudit-sandbox:latest}
+    container_name: neuroaudit-sandbox-builder
+    command: ["--version"]
+    restart: "no"
+
+  ai-engine:
+    build:
+      context: ./ai-engine
+      dockerfile: Dockerfile
+    container_name: neuroaudit-ai-engine
+    depends_on:
+      qdrant:
+        condition: service_healthy
+      sandbox-builder:
+        condition: service_completed_successfully
+    ports:
+      - "${AI_ENGINE_PORT:-8000}:8000"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./data/workspaces:/var/neuroaudit/workspaces
+    environment:
+      AI_ENGINE_HOST: 0.0.0.0
+      AI_ENGINE_PORT: 8000
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      QDRANT_HOST: qdrant
+      QDRANT_PORT: 6333
+      QDRANT_LOCATION: ""
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-BAAI/bge-m3}
+      EMBEDDING_BACKEND: ${EMBEDDING_BACKEND:-auto}
+      NEO4J_URI: bolt://neo4j:7687
+      AI_ENGINE_WORKSPACE_ROOT: /var/neuroaudit/workspaces
+      SANDBOX_IMAGE: ${SANDBOX_IMAGE:-neuroaudit-sandbox:latest}
+      SANDBOX_TIMEOUT_SECONDS: ${SANDBOX_TIMEOUT_SECONDS:-60}
+      SANDBOX_MEMORY_LIMIT: ${SANDBOX_MEMORY_LIMIT:-512m}
+      SANDBOX_CPU_LIMIT: ${SANDBOX_CPU_LIMIT:-1.0}
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  neuroaudit-api:
+    build:
+      context: ./backend/neuroaudit-api
+      dockerfile: Dockerfile
+    container_name: neuroaudit-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ai-engine:
+        condition: service_healthy
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    volumes:
+      - api_uploads:/app/data/uploads
+    environment:
+      BACKEND_PORT: 8080
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-neuroaudit}
+      POSTGRES_USER: ${POSTGRES_USER:-neuroaudit}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme_postgres_password}
+      JWT_SECRET: ${JWT_SECRET:-neuroaudit_dev_secret_key_change_me_min_256_bits_long_123456}
+      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
+      AI_ENGINE_URL: http://ai-engine:8000
+      AI_ENGINE_TIMEOUT_SECONDS: ${AI_ENGINE_TIMEOUT_SECONDS:-120}
+      NEUROAUDIT_STORAGE_DIR: /app/data/uploads
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:3000}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health | grep -q '\"status\":\"UP\"'"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: /api
+    container_name: neuroaudit-frontend
+    depends_on:
+      neuroaudit-api:
+        condition: service_healthy
+    ports:
+      - "5173:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/ >/dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
 
 volumes:
   postgres_data:
   qdrant_data:
   neo4j_data:
   kafka_data:
+  api_uploads:

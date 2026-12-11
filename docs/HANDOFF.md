@@ -12,55 +12,50 @@
   - `S08` (`8a48528`) — Gemini LLM investigation (`agents/`): query rewriting, prompt-injection guard, structured JSON diagnosis, strict citation validation, `POST /investigate`.
   - `S09` (`be7350f`) — Regression test generation & hardened Docker sandbox execution (`test_generation/`, `neuroaudit-sandbox:latest`, `POST /tests/generate`, `POST /tests/execute-zip`).
   - `S10` (`afd9420`) — Spring Boot API control plane in `backend/neuroaudit-api/` (`Java 17`, Spring Boot `3.3.4`, Spring Security JWT, PostgreSQL + Flyway `V1__initial_schema.sql`, async `AnalysisJobRunner`, per-user isolation, Testcontainers integration tests).
-  - `S11` (`[S11]` commit) — React + Vite + Tailwind CSS dashboard in `frontend/` (`AuthScreen`, `ProjectUploadModal`, `ProjectOverviewBar`, `FindingsList`, `EvidenceViewer` with `GET /api/projects/{id}/file-content` + `SecretSanitizer`, `DiagnosisPanel` with clickable citation jumps & human-approval banner, `TestSandboxPanel`, Vitest suite + Vite production build).
-- **Current Phase:** Phase 1 (MVP)
-- **Active Branch:** `main` (`bug/unit-mismatch` pushed on `origin` for buggy ChargeSphere target)
+  - `S11` (`100a266`) — React + Vite + Tailwind CSS dashboard in `frontend/` + secret-redacting `/api/projects/{id}/file-content`.
+  - `S12` (`[S12]` commit, tagged `v0.1.0`) — Full-platform `docker-compose.yml`, service Dockerfiles (`ai-engine/Dockerfile`, `backend/neuroaudit-api/Dockerfile`, `frontend/Dockerfile` + `nginx.conf`), `sandbox-builder`, DooD host bind-mount resolution, `scripts/demo_mvp.py`, `docs/screenshots/`, and polished `README.md` (Phase 1 MVP complete).
+- **Current Phase:** Phase 1 Complete (`v0.1.0`) -> Entering Phase 2 (Depth)
+- **Active Branch:** `main` (`bug/unit-mismatch` on `origin` for buggy ChargeSphere target)
 - **Remote:** `origin` -> `https://github.com/sriharsha8076/NeuroAudit.git`
 
 ## Exact Next Action
-Execute **Step S12**:
-- Deliver **MVP end-to-end demo script + README with screenshots + `docker-compose up` for the whole platform**, and tag **`v0.1.0`**:
-  - Add container Dockerfiles (`ai-engine/Dockerfile`, `backend/neuroaudit-api/Dockerfile`, `frontend/Dockerfile` with Nginx `/api` proxy) and wire full-platform services into root `docker-compose.yml` (with Docker socket/sandbox env wiring for `ai-engine` and health checks).
-  - Add an automated reproducible demo script (e.g. `scripts/demo-mvp.ps1` / `scripts/demo-mvp.sh` or Python helper) that packages `demo/chargesphere` from `bug/unit-mismatch`, registers/authenticates, uploads the ZIP, runs analysis, generates & executes the sandbox test, and confirms the `VERIFIED` finding.
-  - Capture or generate walkthrough screenshots in `docs/screenshots/` and document setup + walkthrough in `README.md`.
-  - Tag `v0.1.0` after acceptance check passes.
-- **Acceptance check:** Fresh clone -> `docker compose up` -> upload demo bug ZIP -> `VERIFIED` finding on dashboard.
+Execute **Step S13 (Phase 2 — Depth)** starting with **S13a** (or extending `demo/` with a settlement service and payment events as noted in `docs/PROGRESS.md`):
+- Build semantic detectors with positive and negative tests and `CANDIDATE` evidence across:
+  - `S13a` currency (rupees vs paise)
+  - `S13b` timestamp/timezone
+  - `S13c` state-transition (state machines)
+  - `S13d` event-ordering
+  - `S13e` duplicate/idempotency
+  - `S13f` relationship (payment references wrong session)
+  - `S13g` business-invariant (`refund <= captured`)
+- Extend `demo/chargesphere` with a `settlement-service` and payment events hosting these semantic bugs on dedicated flagged branches.
 
-## How to Run (Current State — S11 Done)
-- Frontend unit/UI tests and production build (from `frontend/`):
-  ```powershell
-  cd frontend
-  npm test
-  npm run build
-  ```
-- Start full local dev stack:
+## How to Run (Current State — S12 / v0.1.0 Done)
+- Start full containerized platform (`docker desktop start` in the same PowerShell session first on Windows):
   ```powershell
   docker desktop start
-  docker compose up -d postgres qdrant
-  # Terminal 1 (ai-engine):
-  cd ai-engine; .\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000
-  # Terminal 2 (backend):
-  cd backend\neuroaudit-api; .\mvnw.cmd spring-boot:run
-  # Terminal 3 (frontend):
-  cd frontend; npm run dev
+  docker compose up -d --build
+  python scripts/demo_mvp.py
   ```
   Open `http://localhost:5173`.
-- Backend Testcontainers suite (from `backend/neuroaudit-api/`):
+- Tear down platform:
   ```powershell
-  docker desktop start
-  cd backend\neuroaudit-api
-  .\mvnw.cmd test
+  docker compose down
   ```
+- Run component test suites:
+  - `cd ai-engine; .\.venv\Scripts\python.exe -m pytest` (`32 passed`)
+  - `cd backend\neuroaudit-api; .\mvnw.cmd test` (`2 passed` Testcontainers integration suite)
+  - `cd frontend; npm test; npm run build` (`1 passed` + `vite build`)
 
 ## Environment Variables Needed
-See [`.env.example`](../.env.example). Frontend uses `VITE_API_BASE_URL` (defaults to `/api` via Vite proxy during local dev).
+See [`.env.example`](../.env.example). Optional `GEMINI_API_KEY` enables LLM diagnosis in `/investigate`; all other Compose variables have safe development defaults.
 
 ## Known Issues / Host Toolchain Notes
-- Python `3.13.9` (`C:\Users\Harsha\anaconda3\python.exe`) powers `ai-engine\.venv\` (git-ignored).
+- Python `3.13.9` (`C:\Users\Harsha\anaconda3\python.exe`) powers `ai-engine\.venv\` (git-ignored) and `scripts/demo_mvp.py`.
 - Node `v24.17.0` / npm `11.13.0` power `frontend/`.
-- If Docker Desktop is not already running on Windows before invoking `docker` / `pytest` (live sandbox test) / Testcontainers from a subshell, run `docker desktop start` in the **same** PowerShell command session first.
-- `mvn` is not on global PATH; use Maven Wrapper (`mvnw.cmd` / `./mvnw`) for Java builds (`demo/chargesphere` and `backend/neuroaudit-api`).
-- Live Chrome DevTools browser automation requires Chrome running with remote debugging enabled (`chrome://inspect/#remote-debugging`); full-stack E2E walkthrough on `chargesphere-bug.zip` was executed live via `http://localhost:5173/api` (Vite proxy -> Spring Boot -> Postgres -> AI Engine -> `neuroaudit-sandbox:latest`).
+- On Windows, run `docker desktop start` in the **same** PowerShell session before running `docker` / `docker compose` / Testcontainers / live sandbox `pytest` tests.
+- `mvn` is not on global PATH; use Maven Wrapper (`mvnw.cmd` / `./mvnw`) for Java builds.
 
 ## Last Passing Check Command
-- `cd frontend; npm test; npm run build` (`1 passed` in `Dashboard.test.tsx`; `tsc -b && vite build` succeeded with `dist/` built in `9.06s`) and `cd backend\neuroaudit-api; .\mvnw.cmd test` (`Tests run: 2, Failures: 0, Errors: 0, Skipped: 0`). Plus live full-stack walkthrough through Vite proxy `http://localhost:5173/api` on `chargesphere-bug.zip` (`CANDIDATE -> VERIFIED` in `neuroaudit-sandbox:latest`, evidence `BillingRecord.java:L9-L18`).
+- `docker desktop start; docker compose up -d --build; C:\Users\Harsha\anaconda3\python.exe scripts/demo_mvp.py; docker compose down` — built all containers (`sandbox-builder`, `ai-engine`, `neuroaudit-api`, `frontend`, `postgres`, `qdrant`, `neo4j`, `kafka`), registered user, uploaded `chargesphere-bug.zip`, polled async analysis (`2` services, `1` `CRITICAL` finding), verified `file-content` (`BillingRecord.java:L9-L18`), generated tests, and reproduced the bug inside `--network=none --read-only` `neuroaudit-sandbox:latest` (`VERIFIED`, `verifiedFindings=1 / totalFindings=1`).
+- Also verified after edits: `ai-engine` pytest (`32 passed`), `frontend` Vitest (`1 passed`) + `npm run build` (`dist/` in `3.65s`), and `neuroaudit-api` Testcontainers (`2 passed`).
