@@ -13,22 +13,17 @@
   - `S09` (`be7350f`) — Regression test generation & hardened Docker sandbox execution (`test_generation/`, `neuroaudit-sandbox:latest`, `POST /tests/generate`, `POST /tests/execute-zip`).
   - `S10` (`afd9420`) — Spring Boot API control plane in `backend/neuroaudit-api/` (`Java 17`, Spring Boot `3.3.4`, Spring Security JWT, PostgreSQL + Flyway `V1__initial_schema.sql`, async `AnalysisJobRunner`, per-user isolation, Testcontainers integration tests).
   - `S11` (`100a266`) — React + Vite + Tailwind CSS dashboard in `frontend/` + secret-redacting `/api/projects/{id}/file-content`.
-  - `S12` (`[S12]` commit, tagged `v0.1.0`) — Full-platform `docker-compose.yml`, service Dockerfiles (`ai-engine/Dockerfile`, `backend/neuroaudit-api/Dockerfile`, `frontend/Dockerfile` + `nginx.conf`), `sandbox-builder`, DooD host bind-mount resolution, `scripts/demo_mvp.py`, `docs/screenshots/`, and polished `README.md` (Phase 1 MVP complete).
-- **Current Phase:** Phase 1 Complete (`v0.1.0`) -> Entering Phase 2 (Depth)
-- **Active Branch:** `main` (`bug/unit-mismatch` on `origin` for buggy ChargeSphere target)
+  - `S12` (`008adb5`, tagged `v0.1.0`) — Full-platform `docker-compose.yml`, service Dockerfiles (`ai-engine/Dockerfile`, `backend/neuroaudit-api/Dockerfile`, `frontend/Dockerfile` + `nginx.conf`), `sandbox-builder`, DooD host bind-mount resolution, `scripts/demo_mvp.py`, `docs/screenshots/`, and polished `README.md` (Phase 1 MVP complete).
+  - `S13` (see `[S13]` commit; bug branches off `5ed7149`) — Extended `demo/chargesphere/` with `settlement-service`, payment/refund Kafka events, and `docs/domain-rules.md`; extended Java AST/model extraction (`semantics_extractor.py`) and added deterministic `S13a..S13g` detectors (`CURRENCY_MISMATCH`, `TIMEZONE_MISMATCH`, `STATE_TRANSITION_MISMATCH`, `EVENT_ORDERING_VIOLATION`, `IDEMPOTENCY_MISSING`, `RELATIONSHIP_MISMATCH`, `INVARIANT_VIOLATION`) verified with positive (`bug/*` branches) and negative (`main` + rule unit tests) suites (`47 passed`).
+- **Current Phase:** Phase 2 — Depth (`S13` Complete -> Next `S14`)
+- **Active Branch:** `main` (flagged bug branches on `origin`: `bug/unit-mismatch`, `bug/currency-mismatch`, `bug/timezone-mismatch`, `bug/state-transition`, `bug/event-ordering`, `bug/duplicate-idempotency`, `bug/relationship-mismatch`, `bug/business-invariant`)
 - **Remote:** `origin` -> `https://github.com/sriharsha8076/NeuroAudit.git`
 
 ## Exact Next Action
-Execute **Step S13 (Phase 2 — Depth)** starting with **S13a** (or extending `demo/` with a settlement service and payment events as noted in `docs/PROGRESS.md`):
-- Build semantic detectors with positive and negative tests and `CANDIDATE` evidence across:
-  - `S13a` currency (rupees vs paise)
-  - `S13b` timestamp/timezone
-  - `S13c` state-transition (state machines)
-  - `S13d` event-ordering
-  - `S13e` duplicate/idempotency
-  - `S13f` relationship (payment references wrong session)
-  - `S13g` business-invariant (`refund <= captured`)
-- Extend `demo/chargesphere` with a `settlement-service` and payment events hosting these semantic bugs on dedicated flagged branches.
+Execute **Step S14 (Phase 2 — Depth)**:
+- Build the Neo4j knowledge graph (`Service-PRODUCES->Event`, `Service-CONSUMES->Event`, `Event-CONTAINS->Field`, `Field-HAS_UNIT->Unit`, `Service-USES->DatabaseTable`, `API-CALLS->Service`, `Rule-CONSTRAINS->Field`) from `ProjectModel`, strictly isolated per `project_id`.
+- Implement graph-assisted retrieval and impact analysis (`"which services/APIs/data are affected"`).
+- Verify against `demo/chargesphere` (`charging-service`, `billing-service`, `settlement-service`) and run acceptance checks.
 
 ## How to Run (Current State — S12 / v0.1.0 Done)
 - Start full containerized platform (`docker desktop start` in the same PowerShell session first on Windows):
@@ -43,7 +38,8 @@ Execute **Step S13 (Phase 2 — Depth)** starting with **S13a** (or extending `d
   docker compose down
   ```
 - Run component test suites:
-  - `cd ai-engine; .\.venv\Scripts\python.exe -m pytest` (`32 passed`)
+  - `cd demo\chargesphere; .\mvnw.cmd test` (passes across `charging-service`, `billing-service`, and `settlement-service`)
+  - `cd ai-engine; .\.venv\Scripts\python.exe -m pytest -v` (`47 passed`, incl. `S13a..S13g` positive/negative suite + live Docker sandbox)
   - `cd backend\neuroaudit-api; .\mvnw.cmd test` (`2 passed` Testcontainers integration suite)
   - `cd frontend; npm test; npm run build` (`1 passed` + `vite build`)
 
@@ -57,5 +53,5 @@ See [`.env.example`](../.env.example). Optional `GEMINI_API_KEY` enables LLM dia
 - `mvn` is not on global PATH; use Maven Wrapper (`mvnw.cmd` / `./mvnw`) for Java builds.
 
 ## Last Passing Check Command
-- `docker desktop start; docker compose up -d --build; C:\Users\Harsha\anaconda3\python.exe scripts/demo_mvp.py; docker compose down` — built all containers (`sandbox-builder`, `ai-engine`, `neuroaudit-api`, `frontend`, `postgres`, `qdrant`, `neo4j`, `kafka`), registered user, uploaded `chargesphere-bug.zip`, polled async analysis (`2` services, `1` `CRITICAL` finding), verified `file-content` (`BillingRecord.java:L9-L18`), generated tests, and reproduced the bug inside `--network=none --read-only` `neuroaudit-sandbox:latest` (`VERIFIED`, `verifiedFindings=1 / totalFindings=1`).
-- Also verified after edits: `ai-engine` pytest (`32 passed`), `frontend` Vitest (`1 passed`) + `npm run build` (`dist/` in `3.65s`), and `neuroaudit-api` Testcontainers (`2 passed`).
+- `cd demo\chargesphere; .\mvnw.cmd test` (`BUILD SUCCESS` across `charging-service`, `billing-service`, `settlement-service`).
+- `docker desktop start; cd ai-engine; .\.venv\Scripts\python.exe -m pytest -v` — `47 passed in 45.13s` (including all `S13a..S13g` positive/negative tests, clean `main` zero-finding check, `/detect/zip` coverage across all 7 `bug/*` branches, and live `neuroaudit-sandbox:latest` verification).

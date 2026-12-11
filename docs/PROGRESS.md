@@ -85,16 +85,17 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done (with date and commit hash).
 
 ## PHASE 2: DEPTH
 
-- [ ] **S13** Detectors, one sub-step each with a positive and negative test and CANDIDATE evidence:
-  - [ ] **S13a** currency (rupees vs paise)
-  - [ ] **S13b** timestamp/timezone
-  - [ ] **S13c** state-transition (state machines)
-  - [ ] **S13d** event-ordering
-  - [ ] **S13e** duplicate/idempotency
-  - [ ] **S13f** relationship (payment references wrong session)
-  - [ ] **S13g** business-invariant (`refund <= captured`)
+- [x] **S13** Detectors, one sub-step each with a positive and negative test and CANDIDATE evidence:
+  - [x] **S13a** currency (rupees vs paise)
+  - [x] **S13b** timestamp/timezone
+  - [x] **S13c** state-transition (state machines)
+  - [x] **S13d** event-ordering
+  - [x] **S13e** duplicate/idempotency
+  - [x] **S13f** relationship (payment references wrong session)
+  - [x] **S13g** business-invariant (`refund <= captured`)
   Extend demo with a settlement service and payment events to host these bugs on flagged branches.
   - **CHECK:** positive and negative tests pass with CANDIDATE evidence across S13a..S13g on the extended demo.
+  - **STATUS:** Done on `2026-12-11` | Commit: see `git log -1` for `[S13]` (with 7 flagged `bug/*` branches off `5ed7149`).
 
 - [ ] **S14** Neo4j knowledge graph (schema in `AGENTS.md`) built from the project model;
   graph-assisted retrieval; impact analysis (`"which services/APIs/data are affected"`).
