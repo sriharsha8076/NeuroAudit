@@ -97,9 +97,10 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done (with date and commit hash).
   - **CHECK:** positive and negative tests pass with CANDIDATE evidence across S13a..S13g on the extended demo.
   - **STATUS:** Done on `2026-12-11` | Commit: see `git log -1` for `[S13]` (with 7 flagged `bug/*` branches off `5ed7149`).
 
-- [ ] **S14** Neo4j knowledge graph (schema in `AGENTS.md`) built from the project model;
+- [x] **S14** Neo4j knowledge graph (schema in `AGENTS.md`) built from the project model;
   graph-assisted retrieval; impact analysis (`"which services/APIs/data are affected"`).
   - **CHECK:** Neo4j graph populated from demo model; impact analysis query returns affected services/events/fields.
+  - **STATUS:** Done on `2026-12-11` | Commit: see `git log -1` for `[S14]`.
 
 - [ ] **S15** Five RAG pipelines (Code, Contract, Business, Historical, Lineage) with a router.
   - **CHECK:** router routes queries to the intended pipelines and retrieval tests pass.

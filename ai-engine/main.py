@@ -14,6 +14,14 @@ from agents import (
 )
 from config import Settings, get_settings
 from detection import CandidateFinding, DetectionResult, run_deterministic_detection
+from graph import (
+    GraphBuildResponse,
+    GraphImpactRequest,
+    ImpactAnalysisResponse,
+    KnowledgeGraphStore,
+    ProjectKnowledgeGraph,
+    build_knowledge_graph,
+)
 from ingestion.ingestor import (
     IngestionError,
     IngestionInventory,
@@ -61,12 +69,13 @@ class RagIndexResponse(BaseModel):
 
 
 class RagQueryRequest(BaseModel):
-    """Query payload for hybrid RRF RAG search."""
+    """Query payload for hybrid RRF and optional graph-assisted RAG search."""
 
     project_id: str = Field(..., min_length=1)
     query: str = Field(..., min_length=1)
     top_k: int = Field(default=5, ge=1, le=50)
     filters: RetrievalFilters | None = None
+    expand_graph: bool = False
 
 
 class InvestigateRequest(BaseModel):
@@ -102,9 +111,15 @@ def get_llm_dependency(settings: Settings = Depends(get_settings)) -> LLMClient:
 
 
 @lru_cache(maxsize=1)
+def get_graph_store() -> KnowledgeGraphStore:
+    """Return shared KnowledgeGraphStore instance configured from environment settings."""
+    return KnowledgeGraphStore(settings=get_settings())
+
+
+@lru_cache(maxsize=1)
 def get_hybrid_retriever() -> HybridRetriever:
     """Return shared HybridRetriever instance configured from environment settings."""
-    return HybridRetriever(settings=get_settings())
+    return HybridRetriever(settings=get_settings(), graph_store=get_graph_store())
 
 
 @app.get("/health", response_model=HealthResponse)
@@ -268,18 +283,75 @@ def rag_query_endpoint(
     retriever: HybridRetriever = Depends(get_hybrid_retriever),
 ) -> RagQueryResponse:
     """Run hybrid Qdrant + BM25 RRF retrieval strictly scoped to project_id."""
-    results = retriever.search(
-        request.project_id,
-        request.query,
-        top_k=request.top_k,
-        filters=request.filters,
-    )
+    if request.expand_graph:
+        results, graph_expansion = retriever.search_with_graph(
+            request.project_id,
+            request.query,
+            top_k=request.top_k,
+            filters=request.filters,
+        )
+    else:
+        results = retriever.search(
+            request.project_id,
+            request.query,
+            top_k=request.top_k,
+            filters=request.filters,
+        )
+        graph_expansion = None
     return RagQueryResponse(
         project_id=request.project_id,
         query=request.query,
         filters=request.filters or RetrievalFilters(),
         results=results,
+        graph_expansion=graph_expansion,
     )
+
+
+@app.post("/graph/build/zip", response_model=GraphBuildResponse)
+async def build_graph_from_zip(
+    file: UploadFile = File(...),
+    project_id: str = Form(...),
+    settings: Settings = Depends(get_settings),
+    store: KnowledgeGraphStore = Depends(get_graph_store),
+) -> GraphBuildResponse:
+    """Ingest a ZIP repository, extract ProjectModel, and populate its Neo4j knowledge graph."""
+    model = await project_model_from_zip(file=file, project_id=project_id, settings=settings)
+    graph = build_knowledge_graph(model, project_id=project_id)
+    return store.upsert_graph(graph)
+
+
+@app.post("/graph/build/project-model", response_model=GraphBuildResponse)
+def build_graph_from_project_model(
+    model: ProjectModel,
+    store: KnowledgeGraphStore = Depends(get_graph_store),
+) -> GraphBuildResponse:
+    """Build and persist the Neo4j knowledge graph from an extracted ProjectModel."""
+    graph = build_knowledge_graph(model, project_id=model.project_id or "default")
+    return store.upsert_graph(graph)
+
+
+@app.get("/graph/{project_id}", response_model=ProjectKnowledgeGraph)
+def get_project_graph_endpoint(
+    project_id: str,
+    store: KnowledgeGraphStore = Depends(get_graph_store),
+) -> ProjectKnowledgeGraph:
+    """Return the persisted Neo4j knowledge subgraph scoped to project_id."""
+    graph = store.get_project_graph(project_id)
+    if graph is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"No knowledge graph found for project '{project_id}'",
+        )
+    return graph
+
+
+@app.post("/graph/impact", response_model=ImpactAnalysisResponse)
+def graph_impact_analysis_endpoint(
+    request: GraphImpactRequest,
+    store: KnowledgeGraphStore = Depends(get_graph_store),
+) -> ImpactAnalysisResponse:
+    """Run downstream/upstream graph impact analysis for a service, API, event, field, or table."""
+    return store.analyze_impact(request.project_id, request.target)
 
 
 @app.post("/investigate", response_model=ValidatedDiagnosis)

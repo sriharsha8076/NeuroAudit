@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from config import Settings, get_settings
 from embeddings.bge_m3 import Embedder, get_embedder
+from graph.builder import build_knowledge_graph
+from graph.models import GraphExpansionResult
+from graph.neo4j_store import KnowledgeGraphStore
 from ingestion.ingestor import IngestionInventory
 from project_intelligence.models import ProjectModel
 from retrieval.bm25_index import BM25Index
@@ -13,7 +16,7 @@ from retrieval.vector_store import QdrantVectorStore
 
 
 class HybridRetriever:
-    """Combines dense Qdrant vector retrieval and sparse BM25 with Reciprocal Rank Fusion."""
+    """Combines dense Qdrant vector retrieval, sparse BM25, and optional Neo4j graph expansion."""
 
     def __init__(
         self,
@@ -21,6 +24,7 @@ class HybridRetriever:
         embedder: Embedder | None = None,
         vector_store: QdrantVectorStore | None = None,
         bm25_index: BM25Index | None = None,
+        graph_store: KnowledgeGraphStore | None = None,
         settings: Settings | None = None,
     ) -> None:
         cfg = settings or get_settings()
@@ -29,6 +33,7 @@ class HybridRetriever:
             settings=cfg, vector_size=self.embedder.dimension
         )
         self.bm25_index = bm25_index or BM25Index()
+        self.graph_store = graph_store or KnowledgeGraphStore(settings=cfg)
 
     def index_project(
         self,
@@ -36,7 +41,7 @@ class HybridRetriever:
         inventory: IngestionInventory,
         project_model: ProjectModel | None = None,
     ) -> list[DocumentChunk]:
-        """Chunk, embed, and index a project cleanly into Qdrant and BM25."""
+        """Chunk, embed, and index a project cleanly into Qdrant, BM25, and knowledge graph."""
         chunks = chunk_inventory(
             inventory,
             project_id=project_id,
@@ -45,26 +50,30 @@ class HybridRetriever:
         if not chunks:
             self.vector_store.delete_project(project_id)
             self.bm25_index.delete_project(project_id)
+            self.graph_store.delete_project(project_id)
             return []
 
         vectors = self.embedder.embed_documents([c.text for c in chunks])
         self.vector_store.upsert_chunks(project_id, chunks, vectors)
         self.bm25_index.index_chunks(project_id, chunks)
+        if project_model is not None:
+            graph = build_knowledge_graph(project_model, project_id=project_id)
+            self.graph_store.upsert_graph(graph)
         return chunks
 
-    def search(
+    def _fuse_dense_bm25(
         self,
         project_id: str,
         query: str,
         *,
-        top_k: int = 5,
-        filters: RetrievalFilters | None = None,
-        rrf_k: int = 60,
-    ) -> list[RetrievedChunk]:
-        """Run hybrid dense + BM25 search with metadata filters and RRF fusion."""
-        candidate_k = max(top_k * 4, 20)
+        candidate_k: int,
+        filters: RetrievalFilters | None,
+        rrf_k: int,
+        weight: float = 1.0,
+        fused: dict[str, dict] | None = None,
+    ) -> dict[str, dict]:
+        table = fused if fused is not None else {}
         q_vec = self.embedder.embed_query(query)
-
         dense_hits = self.vector_store.search(
             project_id,
             q_vec,
@@ -78,10 +87,8 @@ class HybridRetriever:
             filters=filters,
         )
 
-        fused: dict[str, dict] = {}
-
         for rank, (chunk, score) in enumerate(dense_hits, start=1):
-            rec = fused.setdefault(
+            rec = table.setdefault(
                 chunk.chunk_id,
                 {
                     "chunk": chunk,
@@ -92,12 +99,13 @@ class HybridRetriever:
                     "bm25_score": None,
                 },
             )
-            rec["rrf"] += 1.0 / (rrf_k + rank)
-            rec["dense_rank"] = rank
-            rec["dense_score"] = score
+            rec["rrf"] += weight / (rrf_k + rank)
+            if rec["dense_rank"] is None or rank < rec["dense_rank"]:
+                rec["dense_rank"] = rank
+                rec["dense_score"] = score
 
         for rank, (chunk, score) in enumerate(bm25_hits, start=1):
-            rec = fused.setdefault(
+            rec = table.setdefault(
                 chunk.chunk_id,
                 {
                     "chunk": chunk,
@@ -108,10 +116,104 @@ class HybridRetriever:
                     "bm25_score": None,
                 },
             )
-            rec["rrf"] += 1.0 / (rrf_k + rank)
-            rec["bm25_rank"] = rank
-            rec["bm25_score"] = score
+            rec["rrf"] += weight / (rrf_k + rank)
+            if rec["bm25_rank"] is None or rank < rec["bm25_rank"]:
+                rec["bm25_rank"] = rank
+                rec["bm25_score"] = score
 
+        return table
+
+    def search_with_graph(
+        self,
+        project_id: str,
+        query: str,
+        *,
+        top_k: int = 5,
+        filters: RetrievalFilters | None = None,
+        rrf_k: int = 60,
+    ) -> tuple[list[RetrievedChunk], GraphExpansionResult]:
+        """Run hybrid search augmented by Neo4j knowledge graph entity expansion."""
+        candidate_k = max(top_k * 4, 20)
+        fused = self._fuse_dense_bm25(
+            project_id,
+            query,
+            candidate_k=candidate_k,
+            filters=filters,
+            rrf_k=rrf_k,
+            weight=1.0,
+        )
+
+        expansion = self.graph_store.expand_for_query(
+            project_id,
+            query,
+            seed_service=filters.service if filters else None,
+            seed_event=filters.event if filters else None,
+            seed_field=filters.field if filters else None,
+        )
+        if expansion.expansion_terms:
+            expanded_query = f"{query} {' '.join(expansion.expansion_terms[:8])}"
+            self._fuse_dense_bm25(
+                project_id,
+                expanded_query,
+                candidate_k=candidate_k,
+                filters=filters,
+                rrf_k=rrf_k,
+                weight=0.65,
+                fused=fused,
+            )
+
+        ranked = sorted(
+            fused.values(),
+            key=lambda r: (
+                -r["rrf"],
+                -(r["bm25_score"] or 0.0),
+                -(r["dense_score"] or 0.0),
+                r["chunk"].chunk_id,
+            ),
+        )
+        results = [
+            RetrievedChunk(
+                chunk=item["chunk"],
+                score=item["rrf"],
+                dense_rank=item["dense_rank"],
+                bm25_rank=item["bm25_rank"],
+                dense_score=item["dense_score"],
+                bm25_score=item["bm25_score"],
+            )
+            for item in ranked[:top_k]
+        ]
+        return results, expansion
+
+    def search(
+        self,
+        project_id: str,
+        query: str,
+        *,
+        top_k: int = 5,
+        filters: RetrievalFilters | None = None,
+        rrf_k: int = 60,
+        use_graph: bool = False,
+    ) -> list[RetrievedChunk]:
+        """Run hybrid dense + BM25 search with metadata filters, RRF, and optional graph expansion."""
+        if use_graph:
+            results, _expansion = self.search_with_graph(
+                project_id,
+                query,
+                top_k=top_k,
+                filters=filters,
+                rrf_k=rrf_k,
+            )
+            return results
+
+        candidate_k = max(top_k * 4, 20)
+        fused = self._fuse_dense_bm25(
+            project_id,
+            query,
+            candidate_k=candidate_k,
+            filters=filters,
+            rrf_k=rrf_k,
+            weight=1.0,
+        )
         ranked = sorted(
             fused.values(),
             key=lambda r: (

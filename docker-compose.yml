@@ -101,6 +101,9 @@ services:
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-BAAI/bge-m3}
       EMBEDDING_BACKEND: ${EMBEDDING_BACKEND:-auto}
       NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USER: ${NEO4J_USER:-neo4j}
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD:-changeme_neo4j_password}
+      NEO4J_BACKEND: ${NEO4J_BACKEND:-auto}
       AI_ENGINE_WORKSPACE_ROOT: /var/neuroaudit/workspaces
       SANDBOX_IMAGE: ${SANDBOX_IMAGE:-neuroaudit-sandbox:latest}
       SANDBOX_TIMEOUT_SECONDS: ${SANDBOX_TIMEOUT_SECONDS:-60}

@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     embedding_model: str = Field(default="BAAI/bge-m3", alias="EMBEDDING_MODEL")
     embedding_backend: str = Field(default="auto", alias="EMBEDDING_BACKEND")
     neo4j_uri: str = Field(default="bolt://localhost:7687", alias="NEO4J_URI")
+    neo4j_user: str = Field(default="neo4j", alias="NEO4J_USER")
+    neo4j_password: str = Field(default="changeme_neo4j_password", alias="NEO4J_PASSWORD")
+    neo4j_backend: str = Field(default="auto", alias="NEO4J_BACKEND")
 
     workspace_root: Path = Field(
         default_factory=lambda: Path(tempfile.gettempdir()) / "neuroaudit_workspaces",

@@ -5,6 +5,8 @@ from __future__ import annotations
 from typing import Literal
 from pydantic import BaseModel, Field
 
+from graph.models import GraphExpansionResult
+
 ChunkKind = Literal[
     "method",
     "class",
@@ -60,9 +62,10 @@ class RetrievedChunk(BaseModel):
 
 
 class RagQueryResponse(BaseModel):
-    """API response wrapper for hybrid RAG search."""
+    """API response wrapper for hybrid RRF and graph-assisted RAG search."""
 
     project_id: str
     query: str
     filters: RetrievalFilters = Field(default_factory=RetrievalFilters)
     results: list[RetrievedChunk] = Field(default_factory=list)
+    graph_expansion: GraphExpansionResult | None = None
