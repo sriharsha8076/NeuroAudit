@@ -9,8 +9,11 @@ import tree_sitter_java
 from parsers.models import (
     JavaAnnotationInfo,
     JavaCallInfo,
+    JavaCommentInfo,
     JavaFieldInfo,
+    JavaLocalVarInfo,
     JavaMethodInfo,
+    JavaObjectCreationInfo,
     JavaParamInfo,
     JavaTypeInfo,
     ParsedJavaFile,
@@ -167,10 +170,20 @@ def _extract_field_type(source: bytes, field_node: tree_sitter.Node) -> str:
     return "Object"
 
 
-def _extract_calls(source: bytes, body_node: tree_sitter.Node | None) -> list[JavaCallInfo]:
+def _extract_body_details(
+    source: bytes, body_node: tree_sitter.Node | None
+) -> tuple[
+    list[JavaCallInfo],
+    list[JavaObjectCreationInfo],
+    list[JavaLocalVarInfo],
+    list[JavaCommentInfo],
+]:
     if body_node is None:
-        return []
+        return [], [], [], []
     calls: list[JavaCallInfo] = []
+    creations: list[JavaObjectCreationInfo] = []
+    local_vars: list[JavaLocalVarInfo] = []
+    comments: list[JavaCommentInfo] = []
 
     def walk(node: tree_sitter.Node) -> None:
         if node.type == "method_invocation":
@@ -186,11 +199,47 @@ def _extract_calls(source: bytes, body_node: tree_sitter.Node | None) -> list[Ja
                     line_end=node.end_point.row + 1,
                 )
             )
+        elif node.type == "object_creation_expression":
+            type_node = node.child_by_field_name("type")
+            args_node = node.child_by_field_name("arguments")
+            creations.append(
+                JavaObjectCreationInfo(
+                    type_name=_node_text(source, type_node),
+                    arguments_raw=_node_text(source, args_node),
+                    line_start=node.start_point.row + 1,
+                    line_end=node.end_point.row + 1,
+                )
+            )
+        elif node.type == "local_variable_declaration":
+            v_type = _extract_field_type(source, node)
+            for child in node.children:
+                if child.type == "variable_declarator":
+                    v_name = child.child_by_field_name("name")
+                    v_val = child.child_by_field_name("value")
+                    local_vars.append(
+                        JavaLocalVarInfo(
+                            name=_node_text(source, v_name),
+                            var_type=v_type,
+                            initializer=_node_text(source, v_val) if v_val else None,
+                            line_start=node.start_point.row + 1,
+                            line_end=node.end_point.row + 1,
+                        )
+                    )
+        elif node.type in _COMMENT_TYPES:
+            cleaned = _clean_comment(_node_text(source, node))
+            if cleaned:
+                comments.append(
+                    JavaCommentInfo(
+                        text=cleaned,
+                        line_start=node.start_point.row + 1,
+                        line_end=node.end_point.row + 1,
+                    )
+                )
         for child in node.children:
             walk(child)
 
     walk(body_node)
-    return calls
+    return calls, creations, local_vars, comments
 
 
 def _extract_parameters(source: bytes, params_node: tree_sitter.Node | None) -> list[JavaParamInfo]:
@@ -228,6 +277,7 @@ def _extract_type_info(
     type_name = _node_text(source, name_node)
 
     fields: list[JavaFieldInfo] = []
+    constructors: list[JavaMethodInfo] = []
     methods: list[JavaMethodInfo] = []
 
     if kind == "record":
@@ -268,21 +318,36 @@ def _extract_type_info(
                                 line_end=member.end_point.row + 1,
                             )
                         )
-            elif member.type == "method_declaration":
+            elif member.type in {"method_declaration", "constructor_declaration"}:
+                is_ctor = member.type == "constructor_declaration"
                 m_anns, m_mods = _extract_annotations_and_modifiers(source, member)
                 m_type = member.child_by_field_name("type")
                 m_name = member.child_by_field_name("name")
                 m_params = member.child_by_field_name("parameters")
-                m_body = member.child_by_field_name("body")
+                m_body = member.child_by_field_name("body") or next(
+                    (
+                        c
+                        for c in member.children
+                        if c.type in {"block", "constructor_body"}
+                    ),
+                    None,
+                )
                 m_comment = _preceding_comment(source, members, idx)
-                methods.append(
+                calls, creations, local_vars, inline_comments = _extract_body_details(
+                    source, m_body
+                )
+                target_list = constructors if is_ctor else methods
+                target_list.append(
                     JavaMethodInfo(
                         name=_node_text(source, m_name),
-                        return_type=_node_text(source, m_type) or "void",
+                        return_type="<init>" if is_ctor else (_node_text(source, m_type) or "void"),
                         modifiers=m_mods,
                         annotations=m_anns,
                         parameters=_extract_parameters(source, m_params),
-                        calls=_extract_calls(source, m_body),
+                        calls=calls,
+                        object_creations=creations,
+                        local_variables=local_vars,
+                        inline_comments=inline_comments,
                         comment=m_comment,
                         line_start=member.start_point.row + 1,
                         line_end=member.end_point.row + 1,
@@ -294,6 +359,7 @@ def _extract_type_info(
         name=type_name,
         annotations=anns,
         fields=fields,
+        constructors=constructors,
         methods=methods,
         comment=comment,
         line_start=type_node.start_point.row + 1,

@@ -10,6 +10,7 @@ from ingestion.ingestor import (
     ingest_github_repo,
     ingest_zip_bytes,
 )
+from project_intelligence import ProjectModel, extract_project_model
 
 app = FastAPI(
     title="NeuroAudit AI Engine",
@@ -97,3 +98,24 @@ def ingest_github_endpoint(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
         ) from exc
+
+
+@app.post("/project-model/zip", response_model=ProjectModel)
+async def project_model_from_zip(
+    file: UploadFile = File(...),
+    project_id: str | None = Form(default=None),
+    settings: Settings = Depends(get_settings),
+) -> ProjectModel:
+    """Ingest a ZIP repository and extract its Project Intelligence model."""
+    inventory = await ingest_zip_endpoint(file=file, project_id=project_id, settings=settings)
+    return extract_project_model(inventory)
+
+
+@app.post("/project-model/github", response_model=ProjectModel)
+def project_model_from_github(
+    request: GitHubIngestRequest,
+    settings: Settings = Depends(get_settings),
+) -> ProjectModel:
+    """Clone a GitHub repository and extract its Project Intelligence model."""
+    inventory = ingest_github_endpoint(request=request, settings=settings)
+    return extract_project_model(inventory)

@@ -41,3 +41,9 @@
 - **Step:** S04
 - **Decision:** Parse Java sources with `tree-sitter` + `tree-sitter-java`, `pom.xml` with `defusedxml` (blocking XXE), YAML with `yaml.compose_all` for exact node line spans, and use alphanumeric `REDACTED_SECRET` / `REDACTED_TOKEN` replacement tokens during secret redaction.
 - **Reason:** `tree-sitter-java` yields exact 1-indexed line ranges for annotations, fields, comments, and method invocations needed by `S05` evidence grounding; `defusedxml` protects against XXE in untrusted repos; and bracketed or asterisked tokens like `[REDACTED]` or `***REDACTED***` break unquoted YAML parsing (flow sequences / aliases), whereas plain alphanumeric tokens preserve valid downstream YAML/config parsing.
+
+## D8 — Exclude `src/test/` from ProjectModel extraction and trace listener collaborators
+- **Date:** 2026-12-11
+- **Step:** S05
+- **Decision:** Exclude `src/test/` Java files when extracting production `ProjectModel` components (`services`, `endpoints`, `kafka_producers`, `kafka_consumers`), resolve `@Value` annotations on constructor parameters, and trace `@KafkaListener` calls into injected collaborating service classes (e.g. `BillingService`).
+- **Reason:** Test suites (such as `EnergyConsumedListenerTest`) instantiate test `KafkaTemplate` producers inside consumer services, which would create spurious producer->consumer self-links if included; meanwhile real Spring Boot services routinely inject `@Value` topics via constructors and delegate business logic (and unit assumptions) from `@KafkaListener` to `@Service` collaborators.

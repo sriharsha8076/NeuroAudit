@@ -33,11 +33,12 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done (with date and commit hash).
   - **CHECK:** pytest passes; ingesting `demo/chargesphere` returns file inventory with zero secrets leaked.
   - **STATUS:** Done on `2026-12-11` | Commit: see `git log -1` for `[S04]`.
 
-- [ ] **S05** Project intelligence: detect services (from pom/modules), REST endpoints,
+- [x] **S05** Project intelligence: detect services (from pom/modules), REST endpoints,
   Kafka producers/consumers (`KafkaTemplate`, `@KafkaListener`), event classes,
   fields, units (from schema, constants, field names, comments), DB tables ->
   internal project model as JSON, each fact with file + line range.
   - **CHECK:** model for the demo lists both services, the topic, the producer -> consumer link, and the energy field with its unit on each side.
+  - **STATUS:** Done on `2026-12-11` | Commit: see `git log -1` for `[S05]`.
 
 - [ ] **S06** Deterministic unit-mismatch detector: compare producer-declared/emitted unit
   vs consumer-assumed unit across the event link. Output CANDIDATE finding

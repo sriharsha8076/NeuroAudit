@@ -45,6 +45,33 @@ class JavaCallInfo(BaseModel):
     line_end: int
 
 
+class JavaObjectCreationInfo(BaseModel):
+    """Constructor instantiation (new Type(...)) inside a Java method body."""
+
+    type_name: str
+    arguments_raw: str = ""
+    line_start: int
+    line_end: int
+
+
+class JavaLocalVarInfo(BaseModel):
+    """Local variable declaration inside a Java method body."""
+
+    name: str
+    var_type: str
+    initializer: str | None = None
+    line_start: int
+    line_end: int
+
+
+class JavaCommentInfo(BaseModel):
+    """Comment observed inside a Java method or class body."""
+
+    text: str
+    line_start: int
+    line_end: int
+
+
 class JavaMethodInfo(BaseModel):
     """Parsed Java method declaration."""
 
@@ -54,6 +81,9 @@ class JavaMethodInfo(BaseModel):
     annotations: list[JavaAnnotationInfo] = Field(default_factory=list)
     parameters: list[JavaParamInfo] = Field(default_factory=list)
     calls: list[JavaCallInfo] = Field(default_factory=list)
+    object_creations: list[JavaObjectCreationInfo] = Field(default_factory=list)
+    local_variables: list[JavaLocalVarInfo] = Field(default_factory=list)
+    inline_comments: list[JavaCommentInfo] = Field(default_factory=list)
     comment: str | None = None
     line_start: int
     line_end: int
@@ -66,6 +96,7 @@ class JavaTypeInfo(BaseModel):
     name: str
     annotations: list[JavaAnnotationInfo] = Field(default_factory=list)
     fields: list[JavaFieldInfo] = Field(default_factory=list)
+    constructors: list[JavaMethodInfo] = Field(default_factory=list)
     methods: list[JavaMethodInfo] = Field(default_factory=list)
     comment: str | None = None
     line_start: int
