@@ -64,7 +64,7 @@ public class PaymentEventProducer {
         PaymentCapturedEvent event = new PaymentCapturedEvent(
                 eventId,
                 paymentId,
-                record.sessionId(),
+                record.stationId(),
                 record.stationId(),
                 amountPaise,
                 CURRENCY_UNIT_PAISE,
